@@ -426,6 +426,81 @@ Sketch (to be detailed and approved):
 - Groups contain several receipts, each with a payer. The app nets balances and suggests the minimum set of payments to settle up.
 - Names of real people are private data: they stay in the local database and never go to any model.
 
+#### Layer 5 detailed plan (proposed 2026-11-30, waiting for approval)
+
+**What a user does.** Make a group ("Cabin trip"), add people, add verified receipts and say who paid each one. Then,
+for each line, tick who shares it. The settle page shows each person's balance and the payments that clear them.
+
+**L5-1. Manual receipts go through the same path as AI receipts.** The entry form builds an `ExtractedReceipt` (the
+same model the AI fills in) and runs the same `verify()` and `store()`. Rows get `model = 'manual'`,
+`prompt_version = 'manual'`, `source = 'private'`, and `image_sha256 = 'manual:' + sha256(canonical JSON)`, which
+reuses the duplicate guard. *Why:* one verification path, and no change to the `receipts` table. A typo in a manual
+receipt is caught by V1/V2 exactly like an AI misread.
+
+**L5-2. Tables (migration `005_splitter.sql`).**
+```
+people            (id, name UNIQUE)                                  -- local only, never sent to a model
+split_groups      (id, name, currency CHECK IN ('USD','CAD'), created_at)
+group_members     (group_id, person_id)                              PK both
+group_receipts    (group_id, receipt_id, payer_id)                   PK (group_id, receipt_id)
+line_splits       (group_id, line_item_id, mode CHECK IN ('shares','percent','amount'))
+line_split_parts  (group_id, line_item_id, person_id, value INTEGER) -- shares | basis points | cents
+```
+Even split = `shares` with every value 1. All values are integers, so there's no float math, the same as money.
+*Why:* splits live per group, so one receipt can sit in two groups with different splits, and receipts stay untouched.
+
+**L5-3. Allocation rules (pure functions in `pricelens/split.py`).**
+1. Only `verified` receipts can be added. A `needs_review` receipt is refused with its V-codes. A group has one
+   currency, and a receipt in the other currency is refused.
+2. Assignable lines: `item` and `refund` (a refund is a negative item). A `discount` follows its item via
+   `applies_to_line`. If an item's discount points nowhere, V8 already flagged the receipt.
+3. Each assigned line is split by its parts: shares or percent by weight, exact amounts must sum to the line's price
+   (checked, with a clear message if not).
+4. **Extras** = printed total − sum of assigned lines. That's tax, fees and after-subtotal coupons. Extras are split in
+   proportion to each person's assigned amount. If everyone's items sum to 0, extras are split evenly.
+5. Rounding: **largest remainder**. Floor every exact share, then hand the leftover cents to the largest
+   fractions, breaking ties by person id so results are deterministic. Negative amounts are rounded by magnitude.
+6. **Invariant, asserted in code: per receipt, the shares sum exactly to the printed total.** A receipt with
+   unassigned lines shows "3 of 11 lines assigned" and isn't counted in balances until it's complete.
+
+**L5-4. Settling up.** Balance = paid − owed, per person, summed over the group's complete receipts. Payments: repeatedly
+match the person owed the most with the person who owes the most. That gives at most *n − 1* payments. *Honest note:*
+the true minimum number of payments is NP-hard to find in general. The greedy method is what split-bill apps use, so
+the README will say "at most n − 1", not "minimum". (This corrects the sketch above.)
+
+**L5-5. Web pages (local mode, server-rendered, no JS, same CSP and cross-origin check).**
+- `/groups`: list and create. `/groups/{id}`: people, receipts and payer, completeness per receipt.
+- `/groups/{id}/receipts/{rid}`: one row per line with a checkbox per person (even split). "Custom" opens a
+  shares, percent or amount row for that line.
+- `/groups/{id}/settle`: balances and the payment list, with a "how this was calculated" breakdown per person.
+- `/receipts/new`: the manual entry form (store, date, currency, line rows, subtotal, tax lines, total). On failure,
+  the form keeps its values and lists the failed checks (V1, V2…) in plain words.
+- Forms are parsed with `parse_qs` as now (no `python-multipart`), with a higher field limit for the line grid.
+
+**L5-6. Photo upload page (decision needed).** A browser file upload needs multipart parsing: FastAPI's `UploadFile`
+requires the `python-multipart` package. Also, a real receipt can only be extracted by a no-training provider
+(Claude or paid Gemini), so on the free tier this page would always refuse real photos. Options: (a) add
+`python-multipart` and build the page now, (b) parse multipart with the stdlib `email` module (no dependency, but
+hand-parsing untrusted uploads is riskier), (c) **defer the page** and keep using `pricelens add photo.jpg` from the
+CLI, which already shows the redacted preview. *Recommendation: (c) now, (a) when a paid key exists.*
+
+**L5-7. Demo.** `demo build` adds one read-only fake group ("Roommates, November": Alex, Sam, Jordan) over existing
+synthetic receipts, so visitors can see the settle page. The demo still has no write routes.
+
+**L5-8. Tests (no API calls).**
+- Unit tests for each rule in L5-3/L5-4, including: 1¢ items split three ways, negative coupons larger than tax, a
+  refund line, exact amounts that don't add up, a person with only zero-cost items, and ties in remainders.
+- Invariant loop: 2,000 seeded random receipts and splits (stdlib `random`, no new dependency). Shares always sum to
+  the total, balances always sum to 0, and settling always clears everyone in at most n − 1 payments.
+- Web: create a group, split, settle; a `needs_review` receipt refused; a currency mix refused; demo mode has no
+  split write routes; the manual form re-shows values and V-codes on failure.
+
+**L5-9. Not in this layer.** Splitting across currencies, item-level "who ate what" from photos, payment links, and
+sharing a group with other devices (that needs accounts, which this project doesn't have).
+
+**Build order:** `split.py` and its tests → migration and storage → manual entry → group pages → settle page → demo
+group → README section. Each step is tested before the next, on a `layer-5` branch with a pull request.
+
 ### 4a. Pre-computed public demo (approved)
 
 Anyone can use the demo without logging in, with **no live AI calls and no uploads**:
@@ -567,6 +642,7 @@ Per item, the poster chooses what to show:
 
 ### 8.5 Suggested staging
 1. Finish PriceLens Layers 1–4 (the engine).
-2. Single-user "dish" page: link items, show cost per serving.
-3. Small private friends feed with "make this" lists and sharing controls.
-4. Clubs, basket leaderboards, year-in-review.
+2. Layer 5: expense splitter (decided 2026-11-21, see the Layer 5 plan).
+3. Single-user "dish" page: link items, show cost per serving.
+4. Small private friends feed with "make this" lists and sharing controls.
+5. Clubs, basket leaderboards, year-in-review.
