@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Split bills · PriceLens{% endblock %}
+{% block content %}
+<h1>Split bills</h1>
+<p class="muted">Share receipts with other people line by line, then see who owes whom. Only verified receipts can be
+split, and every person's share adds up exactly to the printed total. Names stay in this database and are never sent to a model.</p>
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+{% if rows %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Group</th><th>Currency</th><th class="num">People</th><th class="num">Receipts</th></tr></thead>
+  <tbody>
+  {% for g in rows %}
+    <tr><td><a href="/groups/{{ g.id }}">{{ g.name }}</a></td><td>{{ g.currency }}</td>
+      <td class="num">{{ g.people }}</td><td class="num">{{ g.receipts }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="empty">No groups yet.{% if writable %} Create one below.{% endif %}</p>{% endif %}
+{% if writable %}
+<h2>New group</h2>
+<form class="inline" method="post" action="/groups">
+  <label>Name <input id="g-name" name="name" required maxlength="60" placeholder="Cabin trip"></label>
+  <label>Currency <select id="g-cur" name="currency"><option>USD</option><option>CAD</option></select></label>
+  <button type="submit">Create</button>
+</form>
+{% endif %}
+{% endblock %}

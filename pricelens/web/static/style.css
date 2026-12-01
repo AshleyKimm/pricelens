@@ -113,3 +113,17 @@ svg.chart { width: 100%; height: auto; display: block; }
 .s6 { stroke: var(--s6); } .dot.s6 { fill: var(--s6); }
 .s7 { stroke: var(--s7); } .dot.s7 { fill: var(--s7); }
 .s8 { stroke: var(--s8); } .dot.s8 { fill: var(--s8); }
+
+/* Expense splitter (Layer 5) */
+form.inline, .fields { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin: 8px 0 12px; }
+form.inline label, .fields label { display: flex; flex-direction: column; gap: 2px; font-size: .85rem; color: var(--text-2); }
+button.quiet { background: var(--surface); color: var(--link); border-color: var(--border); }
+.payments { padding-left: 18px; font-size: 1.05rem; }
+.payments li { margin: 4px 0; }
+form.even { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; }
+form.even label { white-space: nowrap; }
+form.even button, details.custom button { padding: 3px 10px; }
+details.custom summary { cursor: pointer; color: var(--link); font-size: .85rem; margin-top: 4px; }
+details.custom form { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; }
+form.manual table input { width: 100%; min-width: 8em; box-sizing: border-box; }
+form.manual td.num input { min-width: 5em; text-align: right; }

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ v.name }} · PriceLens{% endblock %}
+{% block content %}
+<p class="muted"><a href="/groups">Split bills</a> /</p>
+<h1>{{ v.name }} <span class="muted small">{{ v.currency }}</span></h1>
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+
+<h2>Settle up</h2>
+{% if not v.receipts %}<p class="empty">Add a receipt to start.</p>
+{% else %}
+  {% if not v.complete %}<p class="flash err">Some receipts aren't fully assigned yet. They're left out of the totals below until every line has someone.</p>{% endif %}
+  {% if v.payments %}
+  <ul class="payments">
+    {% for p in v.payments %}<li><strong>{{ v.members[p.from_person] }}</strong> pays <strong>{{ v.members[p.to_person] }}</strong> {{ p.cents | money(v.currency) }}</li>{% endfor %}
+  </ul>
+  <p class="muted small">{{ v.payments | length }} payment{{ "s" if v.payments | length != 1 }}. Settling up never takes more payments than one fewer than the number of people with a balance.</p>
+  {% elif v.balances %}<p>Everyone is even. Nothing to pay.</p>{% endif %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Person</th><th class="num">Paid</th><th class="num">Their share</th><th class="num">Balance</th></tr></thead>
+    <tbody>
+    {% for r in people %}
+      <tr><td>{{ r.name }}</td><td class="num">{{ r.paid | money(v.currency) }}</td><td class="num">{{ r.owed | money(v.currency) }}</td>
+        <td class="num {{ 'down' if r.balance > 0 else ('up' if r.balance < 0 else '') }}">{% if r.balance > 0 %}is owed {{ r.balance | money(v.currency) }}{% elif r.balance < 0 %}owes {{ (-r.balance) | money(v.currency) }}{% else %}even{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endif %}
+
+<h2>Receipts</h2>
+{% if v.receipts %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Receipt</th><th>Paid by</th><th class="num">Total</th><th>Lines assigned</th>{% if writable %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for gr in v.receipts %}{% set r = gr.receipt %}
+    <tr>
+      <td><a href="/groups/{{ v.id }}/receipts/{{ r.id }}">{{ r.store_name_raw or "?" }}, {{ r.purchase_date or "?" }}</a></td>
+      <td>{{ v.members[gr.payer_id] }}</td>
+      <td class="num">{{ r.total_cents | money(v.currency) }}</td>
+      <td>{% if gr.problem %}<span class="status needs_review">⚠ {{ gr.problem }}</span>
+          {% elif gr.result.complete %}<span class="status verified">✓ all</span>
+          {% else %}<span class="status needs_review">{{ gr.result.unassigned | length }} left</span>{% endif %}</td>
+      {% if writable %}<td><form method="post" action="/groups/{{ v.id }}/receipts/{{ r.id }}/remove"><button class="quiet" type="submit">Remove</button></form></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<h2>People</h2>
+<p>{% for p, n in v.members.items() %}{{ n }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">Nobody yet.</span>{% endfor %}</p>
+{% if writable %}
+<form class="inline" method="post" action="/groups/{{ v.id }}/members">
+  <label>Name <input id="m-name" name="name" required maxlength="60"></label>
+  <button type="submit">Add person</button>
+</form>
+
+<h2>Add a receipt</h2>
+{% if not v.members %}<p class="muted">Add people first, so you can say who paid.</p>
+{% elif addable %}
+<form class="inline" method="post" action="/groups/{{ v.id }}/receipts">
+  <label>Receipt <select id="r-id" name="receipt_id">{% for r in addable %}<option value="{{ r.id }}">#{{ r.id }} {{ r.store_name_raw or "?" }}, {{ r.purchase_date or "?" }}, {{ r.total_cents | money(r.currency) }}</option>{% endfor %}</select></label>
+  <label>Paid by <select id="r-payer" name="payer_id">{% for p, n in v.members.items() %}<option value="{{ p }}">{{ n }}</option>{% endfor %}</select></label>
+  <button type="submit">Add</button>
+</form>
+{% else %}<p class="muted">No verified {{ v.currency }} receipts left to add. <a href="/receipts/new">Type one in</a>.</p>{% endif %}
+{% endif %}
+{% endblock %}

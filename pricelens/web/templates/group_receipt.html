@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Split receipt #{{ gr.receipt.id }} · PriceLens{% endblock %}
+{% block content %}
+{% set r = gr.receipt %}
+<p class="muted"><a href="/groups">Split bills</a> / <a href="/groups/{{ v.id }}">{{ v.name }}</a> /</p>
+<h1>{{ r.store_name_raw or "?" }}, {{ r.purchase_date or "?" }}</h1>
+<p>Paid by <strong>{{ v.members[gr.payer_id] }}</strong>. Total {{ r.total_cents | money(v.currency) }}.
+  <a href="/receipts/{{ r.id }}">See the receipt and its checks</a>.</p>
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+{% if gr.problem %}<p class="flash err">This receipt is {{ gr.problem }}.</p>{% endif %}
+
+<div class="table-wrap">
+<table class="splits">
+  <thead><tr><th>Line</th><th class="num">Amount</th><th>Shared by</th></tr></thead>
+  <tbody>
+  {% for row in rows %}{% set l = row.line %}
+    <tr class="{{ '' if row.assignable else 'after' }}{{ ' review' if row.assignable and not row.split else '' }}">
+      <td>{{ l.description }}<br><span class="muted small">{{ l.kind }}</span></td>
+      <td class="num">{{ row.amount | money(v.currency) }}{% if row.assignable and row.amount != l.cents %}<br><span class="muted small">after discount</span>{% endif %}</td>
+      <td>
+        {{ row.text }}
+        {% if writable and row.assignable and v.members %}
+        <form class="even" method="post" action="/groups/{{ v.id }}/lines/{{ l.id }}">
+          <input type="hidden" name="receipt_id" value="{{ r.id }}">
+          {% for p, n in v.members.items() %}
+          <label><input type="checkbox" id="p{{ l.id }}-{{ p }}" name="p_{{ p }}" value="1"{% if row.split and p in row.people %} checked{% endif %}> {{ n }}</label>
+          {% endfor %}
+          <button type="submit" name="action" value="even">Split evenly</button>
+          {% if row.split %}<button class="quiet" type="submit" name="action" value="clear">Clear</button>{% endif %}
+        </form>
+        <details class="custom"><summary>Custom split</summary>
+          <form method="post" action="/groups/{{ v.id }}/lines/{{ l.id }}">
+            <input type="hidden" name="receipt_id" value="{{ r.id }}">
+            <label>By <select id="m{{ l.id }}" name="mode"><option value="shares">shares (e.g. 2 and 1)</option><option value="percent">percent</option><option value="amount">exact amounts</option></select></label>
+            {% for p, n in v.members.items() %}<label>{{ n }} <input id="v{{ l.id }}-{{ p }}" name="v_{{ p }}" size="7" inputmode="decimal"></label>{% endfor %}
+            <button type="submit" name="action" value="custom">Save</button>
+          </form>
+        </details>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  {% if gr.result and gr.result.complete %}
+    <tr class="after"><td>Tax, fees and receipt coupons</td><td class="num">{{ gr.result.extras | money(v.currency) }}</td><td>shared in proportion to each person's lines</td></tr>
+  {% endif %}
+  </tbody>
+</table>
+</div>
+
+{% if gr.result and gr.result.complete %}
+<h2>Each person's share of this receipt</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Person</th><th class="num">Share</th></tr></thead>
+  <tbody>
+  {% for p, c in gr.result.shares | dictsort(by="value", reverse=true) %}<tr><td>{{ v.members[p] }}</td><td class="num">{{ c | money(v.currency) }}</td></tr>{% endfor %}
+    <tr><th>Total</th><th class="num">{{ gr.result.shares.values() | sum | money(v.currency) }}</th></tr>
+  </tbody>
+</table>
+</div>
+<p class="muted small">Rounded with the largest-remainder method, so the shares add up exactly to the printed total.</p>
+{% endif %}
+{% endblock %}

@@ -6,8 +6,8 @@ Photograph a store receipt, use a vision AI model to extract the store, date, an
 **verify the result with code** before it enters a price history database. Then search a product
 and compare its price across stores and over time.
 
-> Status: **Layers 1-3 done** (extraction + verification, categorization, web interface). Layer 4 and the
-> full eval are next.
+> Status: **Layers 1-5 built** (extraction + verification, categorization, web interface, reliability, expense
+> splitter). The CORD eval is still running on the free daily quota.
 > See [PLAN.md](PLAN.md) for the full plan and the reasoning behind each decision.
 
 ## What it does
@@ -41,6 +41,8 @@ and compare its price across stores and over time.
 - **Product page:** latest price per store (with variety), the price-over-time chart, price changes, and every purchase.
 - **Receipts:** the redacted image next to the extracted lines and the result of each check.
 - **Labels:** AI labels with review flags. In local mode each row has a correction form, and corrections become regression cases.
+- **Split bills:** groups, a per-line split page and a settle-up summary (see below). The demo has one read-only example group.
+- **Type in a receipt** (local mode): a form for receipts without a photo, checked by the same rules as AI output.
 
 **Demo mode is read-only twice over:** the write routes aren't registered, *and* the SQLite connection is opened
 `mode=ro`, so even a bug can't write. It needs no API key. It serves only images from `demo/images`, looked up by hash.
@@ -131,6 +133,28 @@ A run ends with a summary like `19 verified | 2 flagged | 1 failed | 0 already s
 - **Idempotency:** the image hash is `UNIQUE`, so re-running a batch inserts nothing twice and makes no API calls for
   stored images. Two *different* photos of the same receipt (same store, date and total) are flagged `D1`, never
   silently merged.
+
+## Splitting bills (Layer 5)
+
+Make a group, add people, add receipts and say who paid each one, then tick who shares each line. The group page
+shows each person's balance and the payments that settle it, e.g. "Jordan pays Alex $22.24".
+
+- **Only verified receipts can be split.** A receipt that fails a check can't be added, and one that stops being
+  verified later (corrected or re-checked) is left out of the totals until it passes again.
+- **Typed-in receipts go through the same checks.** The form builds the same `ExtractedReceipt` the AI fills in and runs
+  the same `verify()`, so a typo is caught by V1/V2 exactly like an AI misread. Nothing typed in is sent to a model.
+- **Split a line** evenly (tick boxes), by shares (2:1), by percent, or by exact amounts (which must add up to the
+  line). A discount stays with its item. Tax, fees and receipt-level coupons are shared in proportion to each
+  person's lines.
+- **Rounding never loses a cent.** Shares use the largest-remainder method (floor everything, give the leftover
+  cents to the largest fractions, ties by person id), and code asserts that each receipt's shares add up exactly to the
+  printed total. A test checks this, plus "balances sum to zero" and "everyone ends at zero", on 2,000 random receipts.
+- **Settling up takes at most n − 1 payments** for n people with a balance: the person who owes most pays the person
+  owed most, which clears at least one person per payment. This isn't always the fewest possible payments (finding
+  that is NP-hard in general), so the app doesn't claim it is.
+- **Privacy:** people's names stay in the local database and never go to any model. The demo uses fake names.
+- **Not built (yet):** a browser photo-upload page. Real photos may only go to a no-training provider, and a browser
+  upload needs a new dependency (`python-multipart`), so photos go through `pricelens add photo.jpg` for now.
 
 ## Eval results
 
