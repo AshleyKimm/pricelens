@@ -426,7 +426,7 @@ Sketch (to be detailed and approved):
 - Groups contain several receipts, each with a payer. The app nets balances and suggests the minimum set of payments to settle up.
 - Names of real people are private data: they stay in the local database and never go to any model.
 
-#### Layer 5 detailed plan (proposed 2026-11-30, waiting for approval)
+#### Layer 5 detailed plan (approved 2026-11-30)
 
 **What a user does.** Make a group ("Cabin trip"), add people, add verified receipts and say who paid each one. Then,
 for each line, tick who shares it. The settle page shows each person's balance and the payments that clear them.
@@ -482,10 +482,10 @@ requires the `python-multipart` package. Also, a real receipt can only be extrac
 (Claude or paid Gemini), so on the free tier this page would always refuse real photos. Options: (a) add
 `python-multipart` and build the page now, (b) parse multipart with the stdlib `email` module (no dependency, but
 hand-parsing untrusted uploads is riskier), (c) **defer the page** and keep using `pricelens add photo.jpg` from the
-CLI, which already shows the redacted preview. *Recommendation: (c) now, (a) when a paid key exists.*
+CLI, which already shows the redacted preview. **Decided 2026-11-30: (c), defer the page.** Revisit (a) when a paid key exists.
 
 **L5-7. Demo.** `demo build` adds one read-only fake group ("Roommates, November": Alex, Sam, Jordan) over existing
-synthetic receipts, so visitors can see the settle page. The demo still has no write routes.
+synthetic receipts, so visitors can see the settle page. The demo still has no write routes. **Approved 2026-11-30.**
 
 **L5-8. Tests (no API calls).**
 - Unit tests for each rule in L5-3/L5-4, including: 1¢ items split three ways, negative coupons larger than tax, a
