@@ -63,3 +63,24 @@ def test_price_breaks_ties_between_similar_names():
     t = load_truth({"menu": [{"nm": "ICED TEA", "price": "10,000"}, {"nm": "ICED TEA L", "price": "14,000"}]})
     s = score(t, [L("ICED TEA L", 14000), L("ICED TEA", 10000)], None, None)
     assert s.prices_ok == 2
+
+
+def test_report_lists_a_wrong_total_once(tmp_path, monkeypatch):
+    """Regression: a wrong total was recorded twice in the report, the second time as a blank line."""
+    import json
+    import run_eval
+    (tmp_path / "evals" / "data" / "cord").mkdir(parents=True)
+    (tmp_path / "pred" / "cord").mkdir(parents=True)
+    gt = {"gt_parse": {"menu": [{"nm": "EGG TART", "cnt": "1", "price": "13,000"}],
+                       "sub_total": {"subtotal_price": "13,000"}, "total": {"total_price": "13,000"}}}
+    (tmp_path / "evals" / "data" / "cord" / "r1.json").write_text(json.dumps(gt), encoding="utf-8")
+    line = {"raw_text": "EGG TART 13,000", "description": "EGG TART", "kind": "item", "section": "items",
+            "quantity": 1, "unit": "each", "unit_price": None, "line_total": "13,000", "applies_to_line": None}
+    out = {"store_name": None, "date_raw": None, "date_iso": None, "currency": "IDR", "subtotal": "13,000",
+           "tax_lines": [], "total": None, "legibility": "partial", "lines": [line]}
+    (tmp_path / "pred" / "cord" / "r1.json").write_text(json.dumps({"output": out}), encoding="utf-8")
+    monkeypatch.setattr(run_eval, "ROOT", tmp_path)
+    monkeypatch.setattr(run_eval, "PRED", tmp_path / "pred")
+    t = run_eval.eval_cord()["tally"]
+    assert t.fail["total"] == ["r1: total: expected 13000, got None"]
+    assert (t.k["total"], t.n["total"]) == (0, 1) and (t.k["subtotal"], t.n["subtotal"]) == (1, 1)

@@ -1,0 +1,49 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "63,000.00",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "COPIA 1 /GB 1 45,000.00 45,000.00",
+    "description": "COPIA 1 /GB",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "45,000.00",
+    "line_total": "45,000.00",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "PLASTIC BAG RED CENTRAL SI 1 0.00 0.00",
+    "description": "PLASTIC BAG RED CENTRAL SI",
+    "kind": "fee",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "0.00",
+    "line_total": "0.00",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "COPIA 1 /GB 1 18,000.00 18,000.00",
+    "description": "COPIA 1 /GB",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "18,000.00",
+    "line_total": "18,000.00",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

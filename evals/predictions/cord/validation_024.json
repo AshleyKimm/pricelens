@@ -1,0 +1,82 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "Tous Les Jours",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "80,500",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1 PAIN AU CHOCOLATE 11,000",
+    "description": "PAIN AU CHOCOLATE",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "11,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 CHOCO CUSTARD PASTRY 12,000",
+    "description": "CHOCO CUSTARD PASTRY",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "12,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 MILK PASTRY ROLL 9,000",
+    "description": "MILK PASTRY ROLL",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "9,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 REAL CHEESE INSIDE BREAD 13,500",
+    "description": "REAL CHEESE INSIDE BREAD",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "13,500",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 SAUSAGE BREAD 15,000",
+    "description": "SAUSAGE BREAD",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "15,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 HAM CHEESE FLAT BREAD 20,000",
+    "description": "HAM CHEESE FLAT BREAD",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "20,000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

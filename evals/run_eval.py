@@ -298,10 +298,11 @@ def eval_cord() -> dict:
             field = ("item name" if f.startswith(("name", "missing")) else "item count" if f.startswith("count")
                      else "item price" if f.startswith("price") else f.split(":")[0])
             t.fail[field].append(f"{gt.stem}: {f}")
-        if s.subtotal_ok is not None:
-            t.add("subtotal", s.subtotal_ok)
-        if s.total_ok is not None:
-            t.add("total", s.total_ok)
+        # Count only: the failure message was already recorded from s.failures above.
+        for fld, ok in (("subtotal", s.subtotal_ok), ("total", s.total_ok)):
+            if ok is not None:
+                t.n[fld] += 1
+                t.k[fld] += ok
         # Does code verification catch the receipts the model got wrong? (V9 currency excluded: CORD is IDR.)
         ext_idr = ext.model_copy(update={"currency": "IDR"})
         res = verify(ext_idr, today=date(2030, 1, 1))  # CORD has no reliable dates: date checks ignored below

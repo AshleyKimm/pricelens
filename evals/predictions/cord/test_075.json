@@ -1,0 +1,84 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "PIZZA HUT",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "256,363",
+  "tax_lines": [
+   "25,637"
+  ],
+  "total": "282,000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1 CHOCO PUFF 29,091",
+    "description": "CHOCO PUFF",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "29,091",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 CREAMY BEEF CLS FTC 42,727",
+    "description": "CREAMY BEEF CLS FTC",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "42,727",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 NEW ORIENTAL CHK RICE 34,545",
+    "description": "NEW ORIENTAL CHK RICE",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "34,545",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 LIPTON PITCHER 54,545",
+    "description": "LIPTON PITCHER",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "54,545",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 SC/P SUPER SUPREME 47,273",
+    "description": "SC/P SUPER SUPREME",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "47,273",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 CB/P BLACK PEPP BEEF 48,182",
+    "description": "CB/P BLACK PEPP BEEF",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "48,182",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

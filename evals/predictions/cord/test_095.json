@@ -1,0 +1,40 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "A FUNG",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "56,181",
+  "tax_lines": [
+   "5,618"
+  ],
+  "total": "61,799",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "BASO TAHU 1 43,181 43,181",
+    "description": "BASO TAHU",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "43,181",
+    "line_total": "43,181",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "ES JERUK 1 13,000 13,000",
+    "description": "ES JERUK",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "13,000",
+    "line_total": "13,000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

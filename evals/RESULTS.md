@@ -65,15 +65,19 @@ Seeded sample, `gemini-3.6-flash`. Source: CORD-v2 (Clova AI / NAVER), https://h
 
 | Field | Result |
 |---|---|
-| receipt extracted | 5/5 = 100% (95% CI 57-100%) |
-| item name | 11/11 = 100% (95% CI 74-100%) |
-| item count | 11/11 = 100% (95% CI 74-100%) |
-| item price | 10/10 = 100% (95% CI 72-100%) |
-| total | 5/5 = 100% (95% CI 57-100%) |
-| subtotal | 3/3 = 100% (95% CI 44-100%) |
+| receipt extracted | 20/20 = 100% (95% CI 84-100%) |
+| item name | 55/56 = 98% (95% CI 91-100%) |
+| item count | 55/56 = 98% (95% CI 91-100%) |
+| item price | 54/55 = 98% (95% CI 90-100%) |
+| total | 19/20 = 95% (95% CI 76-99%) |
+| subtotal | 10/10 = 100% (95% CI 72-100%) |
 
-**Did the arithmetic checks catch the errors?** Of 0 receipts with any extraction error, 0 were flagged by the totals/line-math checks. False alarms (flagged, but read correctly): 0/5. Separately, 2/5 were flagged for a missing field (V6), usually the store name: CORD photos often crop the header, so the model correctly returned none.
+**Did the arithmetic checks catch the errors?** Of 2 receipts with any extraction error, 0 were flagged by the totals/line-math checks. False alarms (flagged, but read correctly): 0/20. Separately, 10/20 were flagged for a missing field (V6), usually the store name: CORD photos often crop the header, so the model correctly returned none.
 
 ### CORD failures
 
-None.
+**item name** (1):
+- test_047: missing item 'PLASTIC BAG RED CENTRAL SI' (0)
+
+**total** (1):
+- test_065: total: expected 13000, got None

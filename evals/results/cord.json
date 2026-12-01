@@ -2,42 +2,49 @@
  "rows": [
   [
    "receipt extracted",
-   5,
-   5
+   20,
+   20
   ],
   [
    "item name",
-   11,
-   11
+   55,
+   56
   ],
   [
    "item count",
-   11,
-   11
+   55,
+   56
   ],
   [
    "item price",
-   10,
-   10
+   54,
+   55
   ],
   [
    "total",
-   5,
-   5
+   19,
+   20
   ],
   [
    "subtotal",
-   3,
-   3
+   10,
+   10
   ]
  ],
- "fail": {},
+ "fail": {
+  "item name": [
+   "test_047: missing item 'PLASTIC BAG RED CENTRAL SI' (0)"
+  ],
+  "total": [
+   "test_065: total: expected 13000, got None"
+  ]
+ },
  "caught": {
-  "wrong": 0,
+  "wrong": 2,
   "wrong_and_flagged": 0,
   "flagged": 0,
-  "scored": 5,
+  "scored": 20,
   "false_alarm": 0,
-  "missing_field": 2
+  "missing_field": 10
  }
 }

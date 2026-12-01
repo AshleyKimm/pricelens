@@ -1,0 +1,38 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "54,000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1 APPLE CINNAMON PASTRY 22,000",
+    "description": "APPLE CINNAMON PASTRY",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "22,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "2 ROYAL CHEESE TART 32,000",
+    "description": "ROYAL CHEESE TART",
+    "kind": "item",
+    "section": "items",
+    "quantity": 2,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "32,000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

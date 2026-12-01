@@ -160,8 +160,26 @@ The model reported "high" confidence on 61 of 63 labels, so self-reported confid
   that receipt perfectly. The first gate then let a noisy receipt through because one line was boxed, while the card
   digits next to it weren't. Now only a located TOTAL counts as safe. Both cases are regression tests.
 
-**CORD-v2** (30 real receipt photos, public benchmark): runs over two days on the free tier's 20 requests/day.
-Results will appear here.
+**CORD-v2** (real receipt photos from a public benchmark, Indonesian rupiah; [CORD](https://github.com/clovaai/cord)
+by Clova AI, CC BY 4.0). **In progress: 20 of 30 receipts so far.** The rest runs on the next free-tier quota.
+
+| Field | Result (95% CI) |
+|---|---|
+| receipt extracted | 20/20 (84–100%) |
+| item name / count | 55/56 each (91–100%) |
+| item price | 54/55 (90–100%) |
+| total | 19/20 (76–99%) |
+| subtotal (when printed) | 10/10 (72–100%) |
+| **false alarms from the arithmetic checks** | **0/20** |
+
+The model made two mistakes, and both are worth explaining:
+- **A blank total** (test_065): the model returned *no* total rather than guessing one, as the prompt asks. Code
+  flagged it (V6, "total missing"), so the receipt goes to review instead of being saved as verified.
+- **A skipped 0-rupiah plastic bag line** (test_047): every sum still matches, so no arithmetic check can see it.
+  This is a real limit of checking with arithmetic: a missing line with no price doesn't change any total.
+
+Half the receipts (10/20) were also flagged for a missing store name (V6). CORD photos often crop the header, so
+the model correctly returned none. Those flags are counted separately and aren't treated as caught errors.
 
 *Measurement lessons:* two of my first metrics were wrong, and the eval was fixed, not the numbers. "Blurry receipts
 should be flagged" was a bad expectation (the model read the blurry one correctly). And comparing OCR text
@@ -211,5 +229,5 @@ See [PLAN.md](PLAN.md). Each choice there has a one-line "Why".
 ```
 pricelens/   cli, pipeline, extract (Claude/replay/fake), gemini, redact, verify, money, dates, prices, db, policy
 tests/       unit tests (no network)
-evals/       synthetic receipts; CORD download + eval runner (next)
+evals/       synthetic receipts; CORD download + eval runner
 ```
