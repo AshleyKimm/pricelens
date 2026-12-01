@@ -13,6 +13,8 @@
     <a href="/">Products</a>
     <a href="/receipts">Receipts</a>
     <a href="/labels">Labels</a>
+    <a href="/groups">Split bills</a>
+    {% if writable %}<a href="/receipts/new">Type in a receipt</a>{% endif %}
   </nav>
   <span class="units">Units:
     {% for u in ["imperial", "metric"] %}{% if u == units %}<strong>{{ u }}</strong>{% else %}<a href="/units?u={{ u }}&amp;next={{ here | urlq }}">{{ u }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}

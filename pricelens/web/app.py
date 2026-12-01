@@ -20,7 +20,7 @@ from .. import db
 from ..categories import CATEGORIES, category_label
 from ..money import format_amount
 from ..units import DEFAULT_SYSTEM, SYSTEMS
-from . import views
+from . import splitting, views
 
 HERE = Path(__file__).parent
 CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self'; "
@@ -93,6 +93,10 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "no-referrer"
         return resp
+
+    # Expense splitter (Layer 5): read pages in both modes, write routes only when writable.
+    # Registered before /receipts/{receipt_id}, so /receipts/new isn't taken for a receipt id.
+    splitting.register(app, conn=conn, page=page, writable=writable)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request, q: str = ""):

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Type in a receipt · PriceLens{% endblock %}
+{% block content %}
+<h1>Type in a receipt</h1>
+<p class="muted">Copy the numbers as printed. The same checks as for photos run on what you type: items must add up to the
+subtotal, and subtotal + tax + fees to the total. A discount applies to the item above it. Coupons and fees count as
+printed below the subtotal.</p>
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+{% if issues %}
+<div class="flash err"><strong>These checks failed, so nothing was saved yet:</strong>
+  <ul class="issues">{% for i in issues %}<li class="fail">{{ i.code }}: {{ i.message }}</li>{% endfor %}</ul>
+  Fix the typo, or tick "keep it for review" if the receipt really is misprinted.</div>
+{% endif %}
+<form class="manual" method="post" action="/receipts/new">
+  <input type="hidden" name="rows" value="{{ rows | length }}">
+  <div class="fields">
+    <label>Store <input id="f-store" name="store" value="{{ f.store or '' }}" maxlength="80" required></label>
+    <label>Date <input id="f-day" type="date" name="day" value="{{ f.day or '' }}" required></label>
+    <label>Currency <select id="f-cur" name="currency">{% for c in ["USD", "CAD"] %}<option{% if c == f.currency %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Line as printed</th><th>Kind</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><input id="d{{ loop.index0 }}" name="d_{{ loop.index0 }}" value="{{ row.description or '' }}" maxlength="80" aria-label="Line {{ loop.index }}"></td>
+        <td><select id="k{{ loop.index0 }}" name="k_{{ loop.index0 }}" aria-label="Kind {{ loop.index }}">{% for k in kinds %}<option{% if k == row.kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></td>
+        <td class="num"><input id="a{{ loop.index0 }}" name="a_{{ loop.index0 }}" value="{{ row.amount or '' }}" size="8" inputmode="decimal" aria-label="Amount {{ loop.index }}"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if rows | length < 60 %}<p><button class="quiet" type="submit" name="action" value="more" formnovalidate>Add 5 more rows</button></p>{% endif %}
+  <div class="fields">
+    <label>Subtotal <input id="f-sub" name="subtotal" value="{{ f.subtotal or '' }}" size="8" inputmode="decimal" placeholder="if printed"></label>
+    <label>Tax <input id="f-tax1" name="tax1" value="{{ f.tax1 or '' }}" size="8" inputmode="decimal"></label>
+    <label>Second tax <input id="f-tax2" name="tax2" value="{{ f.tax2 or '' }}" size="8" inputmode="decimal" placeholder="e.g. PST"></label>
+    <label>Total <input id="f-total" name="total" value="{{ f.total or '' }}" size="8" inputmode="decimal" required></label>
+  </div>
+  <p><label><input type="checkbox" id="f-keep" name="keep" value="1"> If a check fails, keep it for review anyway</label></p>
+  <button type="submit" name="action" value="save">Check and save</button>
+</form>
+{% endblock %}
