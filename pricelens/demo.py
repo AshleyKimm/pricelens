@@ -74,5 +74,32 @@ def build(root: Path, out: Path) -> dict:
                              VALUES (?, {', '.join('?' * len(LABEL_FIELDS))})""",
                          (store[0], *(l.get(f) for f in LABEL_FIELDS)))  # .get: older exports lack newer fields
     n_labels = conn.execute("SELECT COUNT(*) FROM item_labels").fetchone()[0]
+    group_receipts = demo_group(conn)
     conn.close()
-    return {"receipts": added, "labels": n_labels}
+    return {"receipts": added, "labels": n_labels, "group_receipts": group_receipts}
+
+
+DEMO_PEOPLE = ("Alex", "Sam", "Jordan")   # fake names: the demo never holds real people's names
+
+
+def demo_group(conn, n_receipts: int = 3) -> int:
+    """One read-only example of the expense splitter, over verified synthetic receipts. Deterministic:
+    payers rotate, and lines are shared by a fixed pattern (everyone, one person each, then a 2:1 split)."""
+    from .groups import add_member, add_receipt, create_group, set_split
+    from .split import ASSIGNABLE, LineSplit
+
+    rows = conn.execute("""SELECT id FROM receipts WHERE status = 'verified' AND currency = 'USD'
+                           ORDER BY purchase_date, id LIMIT ?""", (n_receipts,)).fetchall()
+    if not rows:
+        return 0
+    gid = create_group(conn, "Roommates, November", "USD")
+    people = [add_member(conn, gid, n) for n in DEMO_PEOPLE]
+    everyone = LineSplit("shares", tuple((p, 1) for p in people))
+    patterns = [everyone] + [LineSplit("shares", ((p, 1),)) for p in people] + \
+               [LineSplit("shares", ((people[0], 2), (people[1], 1)))]
+    for k, (rid,) in enumerate(rows):
+        add_receipt(conn, gid, rid, people[k % len(people)])
+        lines = conn.execute("SELECT id, kind FROM line_items WHERE receipt_id = ? ORDER BY line_no", (rid,))
+        for i, (lid, kind) in enumerate(l for l in lines if l["kind"] in ASSIGNABLE):
+            set_split(conn, gid, lid, patterns[(i + k) % len(patterns)])
+    return len(rows)

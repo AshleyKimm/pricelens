@@ -144,3 +144,18 @@ def test_demo_shows_groups_read_only(root):
 
 def test_unknown_group_is_404(local):
     assert local.get("/groups/999").status_code == 404
+
+
+def test_committed_demo_has_a_complete_example_group(tmp_path):
+    from pathlib import Path
+    from pricelens import demo as demo_mod
+    from pricelens.groups import group_view
+    out = tmp_path / "demo.db"
+    built = demo_mod.build(Path(__file__).resolve().parents[1], out)
+    assert built["group_receipts"] == 3
+    conn = db.connect(out)
+    v = group_view(conn, 1)
+    assert set(v.members.values()) == set(demo_mod.DEMO_PEOPLE) and v.complete
+    for gr in v.receipts:
+        assert sum(gr.result.shares.values()) == gr.receipt["total_cents"]
+    assert sum(v.balances.values()) == 0 and 0 < len(v.payments) <= 2

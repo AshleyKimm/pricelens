@@ -402,7 +402,8 @@ def cmd_demo(args) -> int:
         print(f"Exported {out['images']} redacted images and {out['labels']} labels from {src} to demo/")
     else:
         out = demo.build(ROOT, ROOT / "data" / "demo.db")
-        print(f"Built data/demo.db: {out['receipts']} receipts, {out['labels']} labels (0 API calls)")
+        print(f"Built data/demo.db: {out['receipts']} receipts, {out['labels']} labels, "
+              f"1 example split group over {out['group_receipts']} receipts (0 API calls)")
     return 0
 
 
