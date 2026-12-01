@@ -251,7 +251,8 @@ See [PLAN.md](PLAN.md). Each choice there has a one-line "Why".
 
 ## Project layout
 ```
-pricelens/   cli, pipeline, extract (Claude/replay/fake), gemini, redact, verify, money, dates, prices, db, policy
-tests/       unit tests (no network)
+pricelens/   cli, pipeline, extract (Claude/replay/fake), gemini, redact, verify, money, dates, prices, db, policy,
+             categorize/labeling, units, reliability/batch/audit, split/groups/manual (Layer 5), web/, demo
+tests/       unit tests (no network, no API calls)
 evals/       synthetic receipts; CORD download + eval runner
 ```
