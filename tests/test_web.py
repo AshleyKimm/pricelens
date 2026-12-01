@@ -273,7 +273,7 @@ def test_units_switch_changes_display_and_is_remembered(eggs):
     assert "$0.39 / 100 g" in eggs.get("/", params={"q": "spaghetti"}).text   # 179c / 453.6 g * 100
 
 
-@pytest.mark.parametrize("bad", ["//evil.example/x", "https://evil.example", "evil.example", "/\evil.example"])
+@pytest.mark.parametrize("bad", ["//evil.example/x", "https://evil.example", "evil.example", r"/\evil.example"])
 def test_units_switch_cannot_redirect_off_site(eggs, bad):
     r = eggs.get("/units", params={"u": "metric", "next": bad}, follow_redirects=False)
     assert r.headers["location"] == "/"
