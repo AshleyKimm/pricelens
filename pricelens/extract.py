@@ -2,7 +2,8 @@
 
 The pipeline depends only on the Extractor protocol, so adding a new model/provider needs no
 pipeline changes.
-  ClaudeExtractor  - live API call (vision + structured output)
+  GeminiExtractor  - live API call, the default provider (in gemini.py)
+  ClaudeExtractor  - live API call (vision + structured output); --provider claude
   ReplayExtractor  - returns saved responses keyed by image hash (public demo, free re-runs)
   FakeExtractor    - canned results/exceptions for tests
 """
