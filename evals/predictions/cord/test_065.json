@@ -1,0 +1,27 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "13.000",
+  "tax_lines": [],
+  "total": null,
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "Bubur Polos + Telur 13.000 13.000",
+    "description": "Bubur Polos + Telur",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "13.000",
+    "line_total": "13.000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

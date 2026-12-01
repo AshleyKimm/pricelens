@@ -1,0 +1,38 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "41,000",
+  "tax_lines": [],
+  "total": "41,000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1 BBQ Chicken 41,000",
+    "description": "BBQ Chicken",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "41,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 - Tidak Pedas 0",
+    "description": "- Tidak Pedas",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "0",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

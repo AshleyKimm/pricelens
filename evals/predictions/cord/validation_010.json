@@ -1,0 +1,38 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "60.000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "2   Serbu 1 40.000",
+    "description": "Serbu 1",
+    "kind": "item",
+    "section": "items",
+    "quantity": 2,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "40.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "2   Choco Peanut Bread 20.000",
+    "description": "Choco Peanut Bread",
+    "kind": "item",
+    "section": "items",
+    "quantity": 2,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "20.000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

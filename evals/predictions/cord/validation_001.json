@@ -1,0 +1,27 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "404",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "23.000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "Kopi Susu Kolonel 1 23.000",
+    "description": "Kopi Susu Kolonel",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "23.000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

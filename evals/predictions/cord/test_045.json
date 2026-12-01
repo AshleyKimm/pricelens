@@ -1,0 +1,60 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "XXI cafe",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "88.000",
+  "legibility": "good",
+  "lines": [
+   {
+    "raw_text": "1 Lemon Tea (L). 25.000",
+    "description": "Lemon Tea (L).",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "25.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 Mike & Ike Original 28.000",
+    "description": "Mike & Ike Original",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "28.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 Mike & Berry 28.000",
+    "description": "Mike & Berry",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "28.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 Roti Keju Manis. 7.000",
+    "description": "Roti Keju Manis.",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "7.000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

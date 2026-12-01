@@ -1,0 +1,29 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "20.909",
+  "tax_lines": [
+   "2.091"
+  ],
+  "total": "23.000",
+  "legibility": "good",
+  "lines": [
+   {
+    "raw_text": "1 COOKIES AND CREAM 20.909",
+    "description": "COOKIES AND CREAM",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "20.909",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

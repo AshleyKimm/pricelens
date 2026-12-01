@@ -1,0 +1,38 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "KOI",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "40,000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1X S-Bubble Milk Tea @20,000 20,000 100%",
+    "description": "S-Bubble Milk Tea 100%",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "20,000",
+    "line_total": "20,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1X S-Caramel Milk Tea @20,000 20,000 100%",
+    "description": "S-Caramel Milk Tea 100%",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "20,000",
+    "line_total": "20,000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}
