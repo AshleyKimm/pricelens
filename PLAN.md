@@ -426,7 +426,7 @@ Sketch (to be detailed and approved):
 - Groups contain several receipts, each with a payer. The app nets balances and suggests the minimum set of payments to settle up.
 - Names of real people are private data: they stay in the local database and never go to any model.
 
-#### Layer 5 detailed plan (approved 2026-11-30)
+#### Layer 5 detailed plan (approved and built 2026-11-30)
 
 **What a user does.** Make a group ("Cabin trip"), add people, add verified receipts and say who paid each one. Then,
 for each line, tick who shares it. The settle page shows each person's balance and the payments that clear them.
@@ -472,7 +472,8 @@ the README will say "at most n − 1", not "minimum". (This corrects the sketch 
 - `/groups`: list and create. `/groups/{id}`: people, receipts and payer, completeness per receipt.
 - `/groups/{id}/receipts/{rid}`: one row per line with a checkbox per person (even split). "Custom" opens a
   shares, percent or amount row for that line.
-- `/groups/{id}/settle`: balances and the payment list, with a "how this was calculated" breakdown per person.
+- Settle-up: balances and the payment list, with paid / share / balance per person. *Built as a section of the
+  group page rather than a separate `/settle` page: it's the first thing people look for.*
 - `/receipts/new`: the manual entry form (store, date, currency, line rows, subtotal, tax lines, total). On failure,
   the form keeps its values and lists the failed checks (V1, V2…) in plain words.
 - Forms are parsed with `parse_qs` as now (no `python-multipart`), with a higher field limit for the line grid.
