@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import avatar, copy %}
 {% block title %}{{ v.name }} · PriceLens{% endblock %}
 {% block content %}
 <p class="muted"><a href="/groups">Split bills</a> /</p>
@@ -13,7 +14,9 @@
   {% if not v.complete %}<p class="flash err">Some receipts aren't fully assigned yet. They're left out of the totals below until every line has someone.</p>{% endif %}
   {% if v.payments %}
   <ul class="payments">
-    {% for p in v.payments %}<li><strong>{{ v.members[p.from_person] }}</strong> pays <strong>{{ v.members[p.to_person] }}</strong> <span class="amt">{{ p.cents | money(v.currency) }}</span></li>{% endfor %}
+    {% for p in v.payments %}{% set to = v.accounts.get(p.to_person) %}<li><strong>{{ v.members[p.from_person] }}</strong> pays <strong>{{ v.members[p.to_person] }}</strong> <span class="amt">{{ p.cents | money(v.currency) }}</span>
+      {% if to and to.etransfer %}<div class="pay-et"><span class="muted">e-Transfer to</span> <code class="et">{{ to.etransfer }}</code>
+        {{ copy(to.etransfer, "Copy email" if "@" in to.etransfer else "Copy number") }} {{ copy("%.2f" | format(p.cents / 100), "Copy amount") }}</div>{% endif %}</li>{% endfor %}
   </ul>
   <p class="muted small">{{ v.payments | length }} payment{{ "s" if v.payments | length != 1 }}. Settling up never takes more payments than one fewer than the number of people with a balance.</p>
   {% elif v.balances %}<p>Everyone is even. Nothing to pay.</p>{% endif %}
@@ -58,13 +61,31 @@
 
 <section class="card">
 <h2>People</h2>
-{% if v.members %}<ul class="chips">{% for p, n in v.members.items() %}<li class="chip"><span class="av" aria-hidden="true">{{ n[:1] | upper }}</span>{{ n }}</li>{% endfor %}</ul>
+{% if v.members %}<ul class="chips">{% for p, n in v.members.items() %}{% set acct = v.accounts.get(p) %}
+  <li class="chip">{% if acct %}<a class="chip-link" href="/u/{{ acct.username }}">{{ avatar(acct, "chip") }}{{ n }}</a>
+    {% else %}<span class="av av-chip av-initial" aria-hidden="true">{{ n[:1] | upper }}</span>{{ n }}
+      {% if writable and followed %}<details class="link-member"><summary title="Link {{ n }} to an account">link</summary>
+        <form class="inline" method="post" action="/groups/{{ v.id }}/members/{{ p }}/link">
+          <label>Is {{ n }} one of these accounts? <select id="l-{{ p }}" name="username">{% for u in followed %}<option value="{{ u.username }}">{{ u.display_name }} (@{{ u.username }})</option>{% endfor %}</select></label>
+          <button type="submit">Link</button>
+        </form></details>{% endif %}
+    {% endif %}</li>{% endfor %}</ul>
 {% else %}<p class="muted">Nobody yet.</p>{% endif %}
 {% if writable %}
-<form class="inline" method="post" action="/groups/{{ v.id }}/members">
-  <label>Name <input id="m-name" name="name" required maxlength="60" placeholder="e.g. Alex"></label>
-  <button type="submit">Add person</button>
-</form>
+<div class="add-people">
+  {% if followed %}
+  <form class="inline" method="post" action="/groups/{{ v.id }}/members">
+    <label>Someone you follow <select id="m-user" name="username">{% for u in followed %}<option value="{{ u.username }}">{{ u.display_name }} (@{{ u.username }})</option>{% endfor %}</select></label>
+    <button type="submit">Add</button>
+  </form>
+  {% endif %}
+  <form class="inline" method="post" action="/groups/{{ v.id }}/members">
+    <label>{{ "Or someone without an account" if followed else "Name" }} <input id="m-name" name="name" required maxlength="60" placeholder="e.g. Alex"></label>
+    <button class="{{ 'quiet' if followed else '' }}" type="submit">Add person</button>
+  </form>
+</div>
+<p class="muted small">Accounts show their picture and, in Settle up, their e-Transfer details with a Copy button.
+  {% if not followed %}<a href="/people">Follow people</a> to add them here.{% endif %}</p>
 {% endif %}
 </section>
 

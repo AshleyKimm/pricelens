@@ -315,6 +315,8 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--mode", default=_env("PRICELENS_MODE", "local"), choices=["local", "demo"])
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--lan", action="store_true",
+                    help="local mode: also listen on your home network (everyone must log in; plain HTTP)")
     sv.set_defaults(func=cmd_serve)
 
     dm = sub.add_parser("demo", help="export or rebuild the pre-computed public demo (no API calls)")
@@ -384,10 +386,23 @@ def cmd_verify(args) -> int:
 def cmd_serve(args) -> int:
     import uvicorn
     from .web.app import create_app
-    if args.mode == "local" and args.host not in ("127.0.0.1", "localhost", "::1"):
-        print("Local mode can write to your database, so it only listens on this computer (127.0.0.1).",
-              file=sys.stderr)
+    if args.lan:
+        args.host = "0.0.0.0"
+    elif args.mode == "local" and args.host not in ("127.0.0.1", "localhost", "::1"):
+        print("Local mode can write to your database, so it only listens on this computer (127.0.0.1). "
+              "Use --lan to let phones and laptops on your home network log in.", file=sys.stderr)
         return 2
+    if args.lan and args.mode == "local":
+        import socket
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("192.0.2.1", 9))          # TEST-NET address: picks the LAN interface, sends nothing
+                ip = s.getsockname()[0]
+        except OSError:
+            ip = "<this computer's IP>"
+        print(f"On your home network: http://{ip}:{args.port}  (everyone must log in)")
+        print("Warning: this is plain HTTP, so passwords cross your Wi-Fi unencrypted. Use it only on a network "
+              "you trust.", file=sys.stderr)
     # Demo always uses the rebuilt data/demo.db; local mode honours PRICELENS_DB like every other command.
     db_path = os.environ.get("PRICELENS_DB") if args.mode == "local" else None
     app = create_app(mode=args.mode, root=ROOT, db_path=db_path)

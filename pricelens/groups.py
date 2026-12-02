@@ -23,12 +23,68 @@ def _clean_name(name: str, what: str) -> str:
     return name
 
 
-def create_group(conn, name: str, currency: str) -> int:
+def create_group(conn, name: str, currency: str, created_by: int | None = None) -> int:
+    """created_by: the account making it, who also becomes its first member."""
     name = _clean_name(name, "group name")
     if currency not in CURRENCIES:
         raise SplitError("a group's currency must be USD or CAD")
     with conn:
-        return conn.execute("INSERT INTO split_groups(name, currency) VALUES (?, ?)", (name, currency)).lastrowid
+        gid = conn.execute("INSERT INTO split_groups(name, currency, created_by) VALUES (?, ?, ?)",
+                           (name, currency, created_by)).lastrowid
+    if created_by is not None:
+        add_user_member(conn, gid, created_by)
+    return gid
+
+
+def person_for_user(conn, user_id: int) -> int:
+    """The split-bill person that is this account (created on first use). Keyed by @username, not by name, so
+    two accounts both called "Sam" stay two people."""
+    row = conn.execute("SELECT id FROM people WHERE user_id = ?", (user_id,)).fetchone()
+    if row:
+        return row["id"]
+    u = conn.execute("SELECT username, display_name FROM users WHERE id = ?", (user_id,)).fetchone()
+    if u is None:
+        raise SplitError("no such account")
+    with conn:
+        return conn.execute("INSERT INTO people(name, name_key, user_id) VALUES (?, ?, ?)",
+                            (u["display_name"], "@" + u["username"], user_id)).lastrowid
+
+
+def add_user_member(conn, group_id: int, user_id: int) -> int:
+    _group(conn, group_id)
+    pid = person_for_user(conn, user_id)
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO group_members(group_id, person_id) VALUES (?, ?)", (group_id, pid))
+    return pid
+
+
+def link_member(conn, group_id: int, person_id: int, user_id: int) -> int:
+    """Turn a typed-in member ("Sam") into an account (@sam) in this group: their lines and the receipts they
+    paid move over in one transaction. Other groups that use the same name are left alone."""
+    _require_member(conn, group_id, person_id)
+    current = conn.execute("SELECT user_id FROM people WHERE id = ?", (person_id,)).fetchone()
+    if current["user_id"] is not None:
+        raise SplitError("that member is already an account")
+    target = person_for_user(conn, user_id)
+    if conn.execute("SELECT 1 FROM group_members WHERE group_id = ? AND person_id = ?",
+                    (group_id, target)).fetchone():
+        raise SplitError("that account is already in this group")
+    with conn:
+        conn.execute("INSERT INTO group_members(group_id, person_id) VALUES (?, ?)", (group_id, target))
+        conn.execute("UPDATE group_receipts SET payer_id = ? WHERE group_id = ? AND payer_id = ?",
+                     (target, group_id, person_id))
+        conn.execute("UPDATE line_split_parts SET person_id = ? WHERE group_id = ? AND person_id = ?",
+                     (target, group_id, person_id))
+        conn.execute("DELETE FROM group_members WHERE group_id = ? AND person_id = ?", (group_id, person_id))
+    return target
+
+
+def can_access(conn, group_id: int, user_id: int) -> bool:
+    """Groups are visible to their creator and to members who are accounts."""
+    return conn.execute(
+        """SELECT 1 FROM split_groups g WHERE g.id = ? AND (g.created_by = ? OR EXISTS (
+               SELECT 1 FROM group_members gm JOIN people p ON p.id = gm.person_id
+               WHERE gm.group_id = g.id AND p.user_id = ?))""", (group_id, user_id, user_id)).fetchone() is not None
 
 
 def add_member(conn, group_id: int, name: str) -> int:
@@ -118,19 +174,24 @@ class GroupView:
     receipts: list[GroupReceipt] = field(default_factory=list)
     balances: dict[int, int] = field(default_factory=dict)
     payments: list[Payment] = field(default_factory=list)
+    accounts: dict[int, dict] = field(default_factory=dict)   # person id -> account (username, avatar, e-Transfer)
 
     @property
     def complete(self) -> bool:
         return all(r.result is not None and r.result.complete for r in self.receipts)
 
 
-def list_groups(conn):
+def list_groups(conn, user_id: int | None = None):
+    """All groups (demo), or only the ones this account can see."""
+    where, args = ("", ()) if user_id is None else (
+        """WHERE g.created_by = ? OR g.id IN (SELECT gm2.group_id FROM group_members gm2
+           JOIN people p2 ON p2.id = gm2.person_id WHERE p2.user_id = ?)""", (user_id, user_id))
     return conn.execute(
-        """SELECT g.id, g.name, g.currency, COUNT(DISTINCT gm.person_id) AS people,
+        f"""SELECT g.id, g.name, g.currency, COUNT(DISTINCT gm.person_id) AS people,
                   COUNT(DISTINCT gr.receipt_id) AS receipts
            FROM split_groups g LEFT JOIN group_members gm ON gm.group_id = g.id
            LEFT JOIN group_receipts gr ON gr.group_id = g.id
-           GROUP BY g.id ORDER BY g.id DESC""").fetchall()
+           {where} GROUP BY g.id ORDER BY g.id DESC""", args).fetchall()
 
 
 def addable_receipts(conn, group_id: int):
@@ -143,15 +204,16 @@ def addable_receipts(conn, group_id: int):
            ORDER BY r.purchase_date DESC, r.id DESC""", (g["currency"], group_id)).fetchall()
 
 
-def receipt_choices(conn, group_id: int) -> list[dict]:
+def receipt_choices(conn, group_id: int, owner_id: int | None = None) -> list[dict]:
     """Every saved receipt, newest first, each with `reason` = None if it can be added to this group, or a
     short reason why not. Showing the ones that can't be added (and why) beats hiding them: otherwise a
     receipt that needs review just seems to be missing."""
     g = _group(conn, group_id)
     in_group = {r[0] for r in conn.execute("SELECT receipt_id FROM group_receipts WHERE group_id = ?", (group_id,))}
     out = []
-    for r in conn.execute("""SELECT id, store_name_raw, purchase_date, total_cents, currency, status FROM receipts
-                             ORDER BY purchase_date DESC, id DESC"""):
+    mine = "" if owner_id is None else "WHERE owner_id = ?"          # with accounts: only your own receipts
+    for r in conn.execute(f"""SELECT id, store_name_raw, purchase_date, total_cents, currency, status FROM receipts
+                              {mine} ORDER BY purchase_date DESC, id DESC""", () if owner_id is None else (owner_id,)):
         if r["id"] in in_group:
             reason = "already in this group"
         elif r["status"] != "verified":
@@ -170,6 +232,10 @@ def group_view(conn, group_id: int) -> GroupView:
         """SELECT p.id, p.name FROM people p JOIN group_members gm ON gm.person_id = p.id
            WHERE gm.group_id = ? ORDER BY p.name_key""", (group_id,))}
     view = GroupView(g["id"], g["name"], g["currency"], members)
+    view.accounts = {r["pid"]: dict(r) for r in conn.execute(
+        """SELECT p.id AS pid, u.id, u.username, u.display_name, u.avatar_sha256, u.etransfer
+           FROM group_members gm JOIN people p ON p.id = gm.person_id JOIN users u ON u.id = p.user_id
+           WHERE gm.group_id = ?""", (group_id,))}
     rows = conn.execute(
         """SELECT r.*, gr.payer_id FROM group_receipts gr JOIN receipts r ON r.id = gr.receipt_id
            WHERE gr.group_id = ? ORDER BY r.purchase_date, r.id""", (group_id,)).fetchall()

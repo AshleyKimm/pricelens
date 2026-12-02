@@ -8,4 +8,5 @@ pillow==13.0.0
 pytesseract==0.3.13    # also needs the Tesseract binary (system package)
 pytest==9.2.0
 python-dotenv==1.2.4
+python-multipart==0.0.34  # profile-picture uploads (Layer 6)
 uvicorn==0.54.0

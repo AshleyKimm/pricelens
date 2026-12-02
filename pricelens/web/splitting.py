@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, quote
 from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import groups, manual
+from .. import accounts, groups, manual
 from ..errors import DuplicateReceiptError
 from ..money import format_amount, parse_amount
 from ..split import LineSplit, SplitError, line_amounts
@@ -142,25 +142,36 @@ def receipt_rows(gr: groups.GroupReceipt, members, currency) -> list[dict]:
     return out
 
 
-def register(app, *, conn, page, writable: bool) -> None:
+def register(app, *, conn, page, writable: bool, me_id=lambda request: None) -> None:
+    def guard(c, gid: int, request: Request) -> None:
+        """With accounts, a group you can't see doesn't exist for you (404, not 403: no hint that it's there)."""
+        uid = me_id(request)
+        if uid is not None and not groups.can_access(c, gid, uid):
+            raise HTTPException(404, "no such group")
+
     @app.get("/groups", response_class=HTMLResponse)
     def group_list(request: Request, msg: str = "", err: str = ""):
         c = conn()
         try:
-            return page(request, "groups.html", rows=groups.list_groups(c), msg=msg, err=err)
+            return page(request, "groups.html", rows=groups.list_groups(c, me_id(request)), msg=msg, err=err)
         finally:
             c.close()
 
     def render_group(request: Request, gid: int, **extra):
+        uid = me_id(request)
         c = conn()
         try:
+            guard(c, gid, request)
             try:
                 v = groups.group_view(c, gid)
             except SplitError:
                 raise HTTPException(404, "no such group")
-            choices = groups.receipt_choices(c, gid) if writable else []
+            choices = groups.receipt_choices(c, gid, uid) if writable else []
+            linked = {a["id"] for a in v.accounts.values()}
+            followed = [u for u in accounts.following(c, uid) if u["id"] not in linked] if uid else []
         finally:
             c.close()
+        extra.setdefault("followed", followed)
         extra.setdefault("bill", {"day": date.today().isoformat()})
         extra.setdefault("bill_rows", [{"kind": "item"}] * BILL_ROWS)
         return page(request, "group.html", v=v, people=person_rows(v), choices=choices, kinds=manual.KINDS,
@@ -174,6 +185,7 @@ def register(app, *, conn, page, writable: bool) -> None:
     def group_receipt(request: Request, gid: int, rid: int, msg: str = "", err: str = ""):
         c = conn()
         try:
+            guard(c, gid, request)
             try:
                 v = groups.group_view(c, gid)
             except SplitError:
@@ -194,7 +206,7 @@ def register(app, *, conn, page, writable: bool) -> None:
         form = await read_form(request, 10)
         c = conn()
         try:
-            gid = groups.create_group(c, _one(form, "name"), _one(form, "currency", "USD"))
+            gid = groups.create_group(c, _one(form, "name"), _one(form, "currency", "USD"), created_by=me_id(request))
         except SplitError as e:
             return back("/groups", err=str(e))
         finally:
@@ -203,15 +215,43 @@ def register(app, *, conn, page, writable: bool) -> None:
 
     @app.post("/groups/{gid}/members")
     async def member_add(request: Request, gid: int):
+        """Add an account (someone you follow, by @username) or, for people without one, a typed name."""
         form = await read_form(request, 10)
         c = conn()
         try:
-            groups.add_member(c, gid, _one(form, "name"))
+            guard(c, gid, request)
+            username = _one(form, "username").strip()
+            if username:
+                u = accounts.by_username(c, username)
+                if u is None:
+                    return back(f"/groups/{gid}", err=f"no account @{username}")
+                groups.add_user_member(c, gid, u["id"])
+                added = u["display_name"]
+            else:
+                groups.add_member(c, gid, _one(form, "name"))
+                added = " ".join(_one(form, "name").split())
         except SplitError as e:
             return back(f"/groups/{gid}", err=str(e))
         finally:
             c.close()
-        return back(f"/groups/{gid}", msg=f"Added {' '.join(_one(form, 'name').split())}.")
+        return back(f"/groups/{gid}", msg=f"Added {added}.")
+
+    @app.post("/groups/{gid}/members/{pid}/link")
+    async def member_link(request: Request, gid: int, pid: int):
+        """Sync a typed-in member with an account: their lines and payments in this group move to the account."""
+        form = await read_form(request, 10)
+        c = conn()
+        try:
+            guard(c, gid, request)
+            u = accounts.by_username(c, _one(form, "username").strip())
+            if u is None:
+                return back(f"/groups/{gid}", err="choose an account")
+            groups.link_member(c, gid, pid, u["id"])
+        except SplitError as e:
+            return back(f"/groups/{gid}", err=str(e))
+        finally:
+            c.close()
+        return back(f"/groups/{gid}", msg=f"Linked to @{u['username']}. Their lines and payments moved over.")
 
     @app.post("/groups/{gid}/receipts")
     async def receipt_add(request: Request, gid: int):
@@ -219,6 +259,11 @@ def register(app, *, conn, page, writable: bool) -> None:
         rid = _int(_one(form, "receipt_id"))
         c = conn()
         try:
+            guard(c, gid, request)
+            uid = me_id(request)
+            if uid is not None and c.execute("SELECT 1 FROM receipts WHERE id = ? AND owner_id = ?",
+                                             (rid, uid)).fetchone() is None:
+                raise SplitError("you can only add your own receipts")
             groups.add_receipt(c, gid, rid, _int(_one(form, "payer_id")))
         except SplitError as e:
             return back(f"/groups/{gid}", err=str(e))
@@ -237,6 +282,7 @@ def register(app, *, conn, page, writable: bool) -> None:
             return render_group(request, gid, **again)
         c = conn()
         try:
+            guard(c, gid, request)
             try:
                 v = groups.group_view(c, gid)
             except SplitError:
@@ -245,7 +291,7 @@ def register(app, *, conn, page, writable: bool) -> None:
             if payer not in v.members:              # checked before saving, so a bad payer leaves nothing behind
                 return render_group(request, gid, err="Choose who paid.", **again)
             try:
-                out = manual.add(c, build_receipt(f, rows, v.currency))
+                out = manual.add(c, build_receipt(f, rows, v.currency), owner_id=me_id(request))
             except DuplicateReceiptError as e:
                 return render_group(request, gid, **again, err=f"This exact bill is already saved as receipt "
                                     f"#{e.receipt_id}. Add it from the list instead.")
@@ -261,6 +307,7 @@ def register(app, *, conn, page, writable: bool) -> None:
     async def receipt_remove(request: Request, gid: int, rid: int):
         c = conn()
         try:
+            guard(c, gid, request)
             groups.remove_receipt(c, gid, rid)
         finally:
             c.close()
@@ -273,6 +320,7 @@ def register(app, *, conn, page, writable: bool) -> None:
         url = f"/groups/{gid}/receipts/{rid}"
         c = conn()
         try:
+            guard(c, gid, request)
             if _one(form, "action") == "clear":
                 groups.clear_split(c, gid, lid)
                 return back(url, msg="Cleared.")
@@ -298,7 +346,7 @@ def register(app, *, conn, page, writable: bool) -> None:
         ext = build_receipt(f, rows, f["currency"] or "USD")
         c = conn()
         try:
-            out = manual.add(c, ext, save_if_flagged=bool(_one(form, "keep")))
+            out = manual.add(c, ext, save_if_flagged=bool(_one(form, "keep")), owner_id=me_id(request))
         except DuplicateReceiptError as e:
             return page(request, "manual.html", f=f, rows=rows, kinds=manual.KINDS, issues=[],
                         err=f"This exact receipt is already saved as #{e.receipt_id}.")

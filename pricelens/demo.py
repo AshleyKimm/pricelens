@@ -74,26 +74,52 @@ def build(root: Path, out: Path) -> dict:
                              VALUES (?, {', '.join('?' * len(LABEL_FIELDS))})""",
                          (store[0], *(l.get(f) for f in LABEL_FIELDS)))  # .get: older exports lack newer fields
     n_labels = conn.execute("SELECT COUNT(*) FROM item_labels").fetchone()[0]
-    group_receipts = demo_group(conn)
+    users = demo_users(conn, out.parent / "demo_avatars")
+    group_receipts = demo_group(conn, users)
     conn.close()
-    return {"receipts": added, "labels": n_labels, "group_receipts": group_receipts}
+    return {"receipts": added, "labels": n_labels, "group_receipts": group_receipts, "users": len(users)}
 
 
 DEMO_PEOPLE = ("Alex", "Sam", "Jordan")   # fake names: the demo never holds real people's names
+# Fake accounts (Layer 6): can't log in (password "!"), example.com addresses only, generated pictures.
+DEMO_USERS = (
+    ("alex", "Alex", "Deal hunter. Will walk two blocks for cheaper eggs.", "alex@example.com"),
+    ("sam", "Sam", "Cooks for four on weeknights. Big fan of sheet-pan dinners.", "sam@example.com"),
+    ("jordan", "Jordan", "Learning to bake bread, one dense loaf at a time.", "jordan@example.com"),
+    ("riley", "Riley", "Plant-based, budget-minded, always meal-prepping.", "riley@example.com"),
+)
+DEMO_FOLLOWS = (("alex", "sam"), ("sam", "alex"), ("alex", "jordan"), ("jordan", "alex"), ("jordan", "riley"),
+                ("riley", "alex"), ("sam", "riley"), ("riley", "sam"))
 
 
-def demo_group(conn, n_receipts: int = 3) -> int:
+def demo_users(conn, avatars_dir: Path) -> dict[str, int]:
+    from . import accounts, avatars
+    if avatars_dir.exists():
+        shutil.rmtree(avatars_dir)
+    ids = {}
+    for slot, (username, name, bio, etransfer) in enumerate(DEMO_USERS):
+        uid = accounts.create_user(conn, username, "", name, password_hash=accounts.NO_LOGIN, bio=bio,
+                                   etransfer=etransfer)
+        accounts.set_avatar(conn, uid, avatars.save(avatars.generated(name, slot), avatars_dir))
+        ids[username] = uid
+    for a, b in DEMO_FOLLOWS:
+        accounts.follow(conn, ids[a], ids[b])
+    return ids
+
+
+def demo_group(conn, users: dict[str, int] | None = None, n_receipts: int = 3) -> int:
     """One read-only example of the expense splitter, over verified synthetic receipts. Deterministic:
     payers rotate, and lines are shared by a fixed pattern (everyone, one person each, then a 2:1 split)."""
-    from .groups import add_member, add_receipt, create_group, set_split
+    from .groups import add_member, add_receipt, add_user_member, create_group, set_split
     from .split import ASSIGNABLE, LineSplit
 
     rows = conn.execute("""SELECT id FROM receipts WHERE status = 'verified' AND currency = 'USD'
                            ORDER BY purchase_date, id LIMIT ?""", (n_receipts,)).fetchall()
     if not rows:
         return 0
-    gid = create_group(conn, "Roommates, November", "USD")
-    people = [add_member(conn, gid, n) for n in DEMO_PEOPLE]
+    gid = create_group(conn, "Roommates, November", "USD", created_by=(users or {}).get("alex"))
+    people = [add_user_member(conn, gid, users[n.lower()]) if users else add_member(conn, gid, n)
+              for n in DEMO_PEOPLE]
     everyone = LineSplit("shares", tuple((p, 1) for p in people))
     patterns = [everyone] + [LineSplit("shares", ((p, 1),)) for p in people] + \
                [LineSplit("shares", ((people[0], 2), (people[1], 1)))]

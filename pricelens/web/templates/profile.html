@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_ui.html" import avatar, copy %}
+{% block title %}{{ u.display_name }} (@{{ u.username }}) · PriceLens{% endblock %}
+{% block content %}
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+<section class="card profile-head">
+  {{ avatar(u, "xl") }}
+  <div class="profile-info">
+    <h1>{{ u.display_name }}</h1>
+    <p class="muted">@{{ u.username }}</p>
+    {% if u.bio %}<p class="bio">{{ u.bio }}</p>{% endif %}
+    <p class="stats">
+      <a href="/u/{{ u.username }}/followers"><strong>{{ counts.followers }}</strong> follower{{ "s" if counts.followers != 1 }}</a>
+      <a href="/u/{{ u.username }}/following"><strong>{{ counts.following }}</strong> following</a>
+      {% if post_count is defined %}<span><strong>{{ post_count }}</strong> post{{ "s" if post_count != 1 }}</span>{% endif %}
+    </p>
+  </div>
+  <div class="profile-actions">
+    {% if is_me and writable %}<a class="btn-quiet" href="/settings">Edit profile</a>
+    {% elif writable and me %}
+    <form method="post" action="/u/{{ u.username }}/{{ 'unfollow' if following_them else 'follow' }}">
+      <button class="{{ 'quiet' if following_them else '' }}" type="submit">{{ "Following ✓" if following_them else "Follow" }}</button>
+    </form>{% endif %}
+  </div>
+</section>
+
+{% if etransfer %}
+<section class="card etransfer">
+  <h2>Pay {{ u.display_name }} back</h2>
+  <p class="muted small">Interac e-Transfer goes to:</p>
+  <p class="etransfer-row"><code class="et">{{ etransfer }}</code> {{ copy(etransfer, "Copy") }}</p>
+</section>
+{% endif %}
+
+{% block profile_more %}{% if posts is defined %}{% include "_post_list.html" %}{% endif %}{% endblock %}
+{% endblock %}

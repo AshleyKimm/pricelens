@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_ui.html" import avatar %}
+{% block title %}{{ title }} · PriceLens{% endblock %}
+{% block content %}
+{% if owner %}<p class="muted"><a href="/u/{{ owner.username }}">← {{ owner.display_name }}</a></p>{% endif %}
+<h1>{{ heading }}</h1>
+{% if not owner %}<p class="muted">Follow people to add them to split-bill groups in one click and see their posts.</p>{% endif %}
+{% if users %}
+<ul class="people-grid">
+  {% for p in users %}{% set u = p.u %}
+  <li class="card person-card">
+    <a class="person-main" href="/u/{{ u.username }}">{{ avatar(u, "lg") }}
+      <span><strong>{{ u.display_name }}</strong><br><span class="muted">@{{ u.username }}</span></span></a>
+    <p class="muted small">{{ p.counts.followers }} follower{{ "s" if p.counts.followers != 1 }} · {{ p.counts.following }} following</p>
+    {% if writable and me and not p.is_me %}
+    <form method="post" action="/u/{{ u.username }}/{{ 'unfollow' if p.following_them else 'follow' }}">
+      <input type="hidden" name="next" value="{{ here }}">
+      <button class="{{ 'quiet' if p.following_them else '' }}" type="submit">{{ "Following ✓" if p.following_them else "Follow" }}</button>
+    </form>
+    {% elif p.is_me %}<span class="tag">You</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="empty">Nobody here yet.</p>{% endif %}
+{% endblock %}
