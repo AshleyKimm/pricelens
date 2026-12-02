@@ -318,7 +318,9 @@ def build_parser() -> argparse.ArgumentParser:
     sv.set_defaults(func=cmd_serve)
 
     dm = sub.add_parser("demo", help="export or rebuild the pre-computed public demo (no API calls)")
-    dm.add_argument("action", choices=["export", "build"])
+    dm.add_argument("action", choices=["export", "build", "static"],
+                    help="build: rebuild data/demo.db; static: render it as a static site (for GitHub Pages)")
+    dm.add_argument("--out", default="_site", help="static: output folder (default _site)")
     dm.set_defaults(func=cmd_demo)
     return p
 
@@ -400,6 +402,10 @@ def cmd_demo(args) -> int:
         src = os.environ.get("PRICELENS_DB", str(ROOT / "data" / "demo.db"))
         out = demo.export(db.connect(src), ROOT)
         print(f"Exported {out['images']} redacted images and {out['labels']} labels from {src} to demo/")
+    elif args.action == "static":
+        from . import static_site
+        out = static_site.export(ROOT, ROOT / args.out)
+        print(f"Wrote {out['pages']} pages and {out['images']} images to {args.out}/ (imperial, plus metric/)")
     else:
         out = demo.build(ROOT, ROOT / "data" / "demo.db")
         print(f"Built data/demo.db: {out['receipts']} receipts, {out['labels']} labels, "

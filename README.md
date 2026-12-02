@@ -55,28 +55,33 @@ All screenshots use the synthetic demo data (fake stores, prices and names), in 
 
 ![A receipt: the redacted image next to the extracted lines and the result of each check](docs/screenshots/receipt.png)
 
-### Public demo (hosted, auto-updating)
+### Public demo (GitHub Pages, auto-updating)
 
-`render.yaml` deploys the demo to Render's free tier. Render watches `main`, so **every merge rebuilds and redeploys
-it**: the hosted demo always runs the current code, with nothing to update by hand. The build step runs
-`python -m pricelens demo build` (0 API calls) and starts `serve --mode demo`. No API key is set.
+**Live demo: https://ashleykimm.github.io/pricelens/** (fake data, read-only).
 
-One-time setup: in Render, choose **New → Blueprint**, pick this repo, and set `PRICELENS_FRAME_ANCESTORS` to the site
-that embeds the demo (e.g. `https://yourname.dev`). Then embed it:
+The demo is read-only with fixed fake data, so every page can be rendered ahead of time: `python -m pricelens demo
+static` visits the demo app in-process, follows every internal link from `/`, and writes one HTML file per page
+(108 pages: the whole site in imperial, and again under `metric/`). The workflow `.github/workflows/pages.yml` runs on
+**every merge to `main`**: tests, then `demo build` + `demo static`, then publish to GitHub Pages. So the demo always
+runs the current code, with nothing to update by hand, no server and no API key.
+
+- **A broken link fails the export.** Every link the crawler follows must return 200, and a test checks that every
+  link in the output points to a file.
+- **Relative links only**, so the folder works at any address: `/pricelens/`, a sub-folder of another site, or from disk.
+- **Left out, because they need a live server:** the search box (the home page already lists every product) and the
+  theme switch (pages follow the visitor's light/dark setting). The units switch still works: it links between the
+  imperial and metric copies of the same page.
+- **Security without a server:** GitHub Pages can't send headers, so each page carries its CSP in a `<meta>` tag.
+
+One-time setup: repo **Settings → Pages → Source: GitHub Actions**. To embed it in another page:
 
 ```html
-<iframe src="https://pricelens-demo.onrender.com" title="PriceLens demo" loading="lazy"
+<iframe src="https://ashleykimm.github.io/pricelens/" title="PriceLens demo" loading="lazy"
         style="width:100%;height:820px;border:0;border-radius:16px"></iframe>
 ```
 
-- **Only the listed site may frame it.** The CSP `frame-ancestors` comes from that setting, and each entry must be a plain
-  `https://` origin, otherwise the app won't start. Unset means no one may frame it. **Local mode is never frameable**,
-  whatever the setting, so its forms can't be clickjacked.
-- **The switches work inside the iframe.** When embedding is on, the units/theme cookies are `SameSite=None; Secure`,
-  so the browser sends them back from inside another site. Browsers that block all third-party cookies will forget
-  the choice between pages, and nothing else breaks.
-- **Free tier:** the service sleeps after about 15 minutes with no visitors, and the first visit after that takes
-  about 30 seconds to wake it.
+To run the live (server) demo somewhere instead, `serve --mode demo` works behind any host, and
+`PRICELENS_FRAME_ANCESTORS` lists the `https://` sites allowed to frame it (unset: none; local mode: never).
 
 **Demo mode is read-only twice over:** the write routes aren't registered, *and* the SQLite connection is opened
 `mode=ro`, so even a bug can't write. It needs no API key. It serves only images from `demo/images`, looked up by hash.
@@ -310,9 +315,9 @@ See [PLAN.md](PLAN.md). Each choice there has a one-line "Why".
 ## Project layout
 ```
 pricelens/   cli, pipeline, extract (Claude/replay/fake), gemini, redact, verify, money, dates, prices, db, policy,
-             categorize/labeling, units, reliability/batch/audit, split/groups/manual (Layer 5), web/, demo
+             categorize/labeling, units, reliability/batch/audit, split/groups/manual (Layer 5), web/, demo,
+             static_site (demo as static pages for GitHub Pages)
 tests/       unit tests (no network, no API calls)
 evals/       synthetic receipts; CORD download + eval runner
 docs/        README screenshots (synthetic demo data)
-render.yaml  public demo deploy: rebuilt and redeployed on every merge to main
 ```
