@@ -7,7 +7,7 @@ Photograph a store receipt, use a vision AI model to extract the store, date, an
 and compare its price across stores and over time.
 
 > Status: **Layers 1-5 built** (extraction + verification, categorization, web interface, reliability, expense
-> splitter). The CORD eval is still running on the free daily quota.
+> splitter). All evals are complete.
 > See [PLAN.md](PLAN.md) for the full plan and the reasoning behind each decision.
 
 ## What it does
@@ -185,25 +185,31 @@ The model reported "high" confidence on 61 of 63 labels, so self-reported confid
   digits next to it weren't. Now only a located TOTAL counts as safe. Both cases are regression tests.
 
 **CORD-v2** (real receipt photos from a public benchmark, Indonesian rupiah; [CORD](https://github.com/clovaai/cord)
-by Clova AI, CC BY 4.0). **In progress: 20 of 30 receipts so far.** The rest runs on the next free-tier quota.
+by Clova AI, CC BY 4.0). 30 receipts, read live by `gemini-3.6-flash` over three days of free-tier quota.
 
 | Field | Result (95% CI) |
 |---|---|
-| receipt extracted | 20/20 (84–100%) |
-| item name / count | 55/56 each (91–100%) |
-| item price | 54/55 (90–100%) |
-| total | 19/20 (76–99%) |
-| subtotal (when printed) | 10/10 (72–100%) |
-| **false alarms from the arithmetic checks** | **0/20** |
+| receipt extracted | 30/30 (89–100%) |
+| item name | 78/79 (93–100%) |
+| item count | 77/78 (93–100%) |
+| item price | 76/78 (91–99%) |
+| total | 28/30 (79–98%) |
+| subtotal (when printed) | 17/18 (74–99%) |
 
-The model made two mistakes, and both are worth explaining:
+Four receipts had a mistake. **Two were sent to review by code, and the other two changed no amount:**
 - **A blank total** (test_065): the model returned *no* total rather than guessing one, as the prompt asks. Code
-  flagged it (V6, "total missing"), so the receipt goes to review instead of being saved as verified.
+  flagged it (V6, "total missing").
+- **An unreadable copy** (validation_073): the model copied `.20,000` with a stray leading dot. Code can't read that as
+  money, so it flagged it (V6). The parser was deliberately *not* loosened to accept it, because `.50` means 50 cents in
+  dollars, and tuning it to this one receipt would be fitting the eval.
 - **A skipped 0-rupiah plastic bag line** (test_047): every sum still matches, so no arithmetic check can see it.
   This is a real limit of checking with arithmetic: a missing line with no price doesn't change any total.
+- **A skipped subtotal** (validation_047): code fell back to items + tax = total (V3), which matched.
 
-Half the receipts (10/20) were also flagged for a missing store name (V6). CORD photos often crop the header, so
-the model correctly returned none. Those flags are counted separately and aren't treated as caught errors.
+**False alarms:** the arithmetic checks flagged **0/30** correctly read receipts. Counting every check, there was
+**1/30**: free add-ons printed with *no price* ("Free Mini Candle") came back as empty amounts, and code can't tell
+"no price printed" from "price unreadable" (see Known limitations). Half the receipts (15/30) were also flagged for a
+missing store name, because CORD photos often crop the header. Those flags are counted separately.
 
 *Measurement lessons:* two of my first metrics were wrong, and the eval was fixed, not the numbers. "Blurry receipts
 should be flagged" was a bad expectation (the model read the blurry one correctly). And comparing OCR text
@@ -244,7 +250,8 @@ prices measures it directly.
   per-package comparison.
 - Product granularity is a judgment call. "cheese / cheddar block" and "cheddar cheese" are both defensible.
 - Ambiguous numeric dates (03/04/26) are resolved by a configured locale (default US).
-- Tested live on synthetic receipts only so far. Accuracy numbers come with the eval.
+- A line printed with no price (a free add-on) can't be told apart from an unreadable price, so the receipt is
+  flagged for review. Fixing this needs a way for the model to say "no price printed", which is a schema change.
 
 ## Design decisions
 See [PLAN.md](PLAN.md). Each choice there has a one-line "Why".

@@ -2,33 +2,33 @@
  "rows": [
   [
    "receipt extracted",
-   20,
-   20
+   30,
+   30
   ],
   [
    "item name",
-   55,
-   56
+   78,
+   79
   ],
   [
    "item count",
-   55,
-   56
+   77,
+   78
   ],
   [
    "item price",
-   54,
-   55
+   76,
+   78
   ],
   [
    "total",
-   19,
-   20
+   28,
+   30
   ],
   [
    "subtotal",
-   10,
-   10
+   17,
+   18
   ]
  ],
  "fail": {
@@ -36,15 +36,24 @@
    "test_047: missing item 'PLASTIC BAG RED CENTRAL SI' (0)"
   ],
   "total": [
-   "test_065: total: expected 13000, got None"
+   "test_065: total: expected 13000, got None",
+   "validation_073: total: expected 20000, got unparseable"
+  ],
+  "subtotal": [
+   "validation_047: subtotal: expected 42000, got None"
+  ],
+  "item price": [
+   "validation_073: price of 'ICED TT': expected 20000, got unparseable"
   ]
  },
  "caught": {
-  "wrong": 2,
+  "wrong": 4,
   "wrong_and_flagged": 0,
   "flagged": 0,
-  "scored": 20,
+  "scored": 30,
   "false_alarm": 0,
-  "missing_field": 10
+  "missing_field": 15,
+  "wrong_and_any": 2,
+  "any_false_alarm": 1
  }
 }

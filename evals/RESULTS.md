@@ -65,19 +65,28 @@ Seeded sample, `gemini-3.6-flash`. Source: CORD-v2 (Clova AI / NAVER), https://h
 
 | Field | Result |
 |---|---|
-| receipt extracted | 20/20 = 100% (95% CI 84-100%) |
-| item name | 55/56 = 98% (95% CI 91-100%) |
-| item count | 55/56 = 98% (95% CI 91-100%) |
-| item price | 54/55 = 98% (95% CI 90-100%) |
-| total | 19/20 = 95% (95% CI 76-99%) |
-| subtotal | 10/10 = 100% (95% CI 72-100%) |
+| receipt extracted | 30/30 = 100% (95% CI 89-100%) |
+| item name | 78/79 = 99% (95% CI 93-100%) |
+| item count | 77/78 = 99% (95% CI 93-100%) |
+| item price | 76/78 = 97% (95% CI 91-99%) |
+| total | 28/30 = 93% (95% CI 79-98%) |
+| subtotal | 17/18 = 94% (95% CI 74-99%) |
 
-**Did the arithmetic checks catch the errors?** Of 2 receipts with any extraction error, 0 were flagged by the totals/line-math checks. False alarms (flagged, but read correctly): 0/20. Separately, 10/20 were flagged for a missing field (V6), usually the store name: CORD photos often crop the header, so the model correctly returned none.
+**Did the arithmetic checks catch the errors?** Of 4 receipts with any extraction error, 0 were flagged by the totals/line-math checks. False alarms (flagged, but read correctly): 0/30. Separately, 15/30 were flagged for a missing field (V6), usually the store name: CORD photos often crop the header, so the model correctly returned none.
+
+**Counting every check** (except currency, dates and the missing store name, which CORD can't support): 2 of the 4 receipts with an error were sent to review, e.g. a total left blank or copied unreadably. False alarms: 1/30.
 
 ### CORD failures
 
 **item name** (1):
 - test_047: missing item 'PLASTIC BAG RED CENTRAL SI' (0)
 
-**total** (1):
+**total** (2):
 - test_065: total: expected 13000, got None
+- validation_073: total: expected 20000, got unparseable
+
+**subtotal** (1):
+- validation_047: subtotal: expected 42000, got None
+
+**item price** (1):
+- validation_073: price of 'ICED TT': expected 20000, got unparseable

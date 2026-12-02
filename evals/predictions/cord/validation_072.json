@@ -1,0 +1,38 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "Auntie Anne's",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "36,000",
+  "tax_lines": [],
+  "total": "36,000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "STIX CINNAMON 1 x 19,000",
+    "description": "STIX CINNAMON",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "19,000",
+    "line_total": "19,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "TRIPPLE CHEESE 1 x 17,000",
+    "description": "TRIPPLE CHEESE",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": "17,000",
+    "line_total": "17,000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": "42,000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1  Seaweed Chicken  42,000",
+    "description": "Seaweed Chicken",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "42,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1  - Sedang  0",
+    "description": "- Sedang",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "0",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

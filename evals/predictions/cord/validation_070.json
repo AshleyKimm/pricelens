@@ -1,0 +1,62 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "103,000",
+  "tax_lines": [
+   "11,073"
+  ],
+  "total": "121,798",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1 KaraageCurryTeishoku 69,000",
+    "description": "KaraageCurryTeishoku",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "69,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 Lemon Plate 19,000",
+    "description": "Lemon Plate",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "19,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 Ocha Hot 15,000",
+    "description": "Ocha Hot",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "15,000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "Service 7,725",
+    "description": "Service",
+    "kind": "fee",
+    "section": "after_subtotal",
+    "quantity": null,
+    "unit": null,
+    "unit_price": null,
+    "line_total": "7,725",
+    "applies_to_line": null
+   }
+  ]
+ }
+}
