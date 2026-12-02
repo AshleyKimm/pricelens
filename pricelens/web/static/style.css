@@ -146,3 +146,6 @@ details.custom summary { cursor: pointer; color: var(--link); font-size: .85rem;
 details.custom form { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; }
 form.manual table input { width: 100%; min-width: 8em; box-sizing: border-box; }
 form.manual td.num input { min-width: 5em; text-align: right; }
+details.addbill { border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; background: var(--surface-2); }
+details.addbill[open] { padding-bottom: 14px; }
+details.addbill > summary { cursor: pointer; font-weight: 600; color: var(--link); }
