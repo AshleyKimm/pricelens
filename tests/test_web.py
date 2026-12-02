@@ -311,3 +311,35 @@ def test_theme_switch_rejects_unknown_and_cannot_redirect_off_site(eggs):
     assert eggs.get("/theme", params={"t": "neon"}).status_code == 400
     r = eggs.get("/theme", params={"t": "dark", "next": "//evil.example"}, follow_redirects=False)
     assert r.headers["location"] == "/"
+
+
+# --- embedding the public demo in another site (PRICELENS_FRAME_ANCESTORS) -------------------------
+
+def test_no_one_may_frame_the_app_by_default(demo, local):
+    for c in (demo, local):
+        assert "frame-ancestors 'none'" in c.get("/").headers["content-security-policy"]
+
+
+def test_demo_may_be_framed_by_the_listed_site_only(root, monkeypatch):
+    shutil.copy(root / "data" / "pricelens.db", root / "data" / "demo.db")
+    monkeypatch.setenv("PRICELENS_FRAME_ANCESTORS", "https://me.example  https://www.me.example")
+    c = TestClient(create_app("demo", root=root))
+    assert "frame-ancestors https://me.example https://www.me.example" in c.get("/").headers["content-security-policy"]
+    # Inside the iframe the switches still work: the cookie is sent cross-site (None needs Secure).
+    cookie = c.get("/theme", params={"t": "dark"}, follow_redirects=False).headers["set-cookie"].lower()
+    assert "samesite=none" in cookie and "secure" in cookie
+
+
+def test_local_mode_is_never_framed_even_if_configured(root, monkeypatch):
+    monkeypatch.setenv("PRICELENS_FRAME_ANCESTORS", "https://me.example")
+    c = TestClient(create_app("local", root=root))
+    assert "frame-ancestors 'none'" in c.get("/").headers["content-security-policy"]
+    assert "samesite=lax" in c.get("/units", params={"u": "metric"}, follow_redirects=False).headers["set-cookie"].lower()
+
+
+@pytest.mark.parametrize("bad", ["http://me.example", "*", "https://*.example", "me.example", "'self'",
+                                 "https://me.example; script-src *", "https://me.example/path"])
+def test_frame_ancestors_rejects_anything_but_https_origins(bad):
+    from pricelens.web.app import frame_ancestors
+    with pytest.raises(ValueError):
+        frame_ancestors(bad)

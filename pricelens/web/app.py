@@ -7,6 +7,8 @@ Modes (PRICELENS_MODE):
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 import sqlite3
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -25,8 +27,21 @@ from . import splitting, views
 
 HERE = Path(__file__).parent
 CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self'; "
-       "base-uri 'none'; frame-ancestors 'none'")
+       "base-uri 'none'; frame-ancestors {frames}")
 THEMES = ("auto", "light", "dark")
+# A site allowed to show this app in an iframe: https, a host name, optional port. Nothing else, so the value can't
+# smuggle another directive into the header.
+_ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?")
+
+
+def frame_ancestors(value: str | None) -> list[str]:
+    """PRICELENS_FRAME_ANCESTORS: space-separated https origins that may embed the app (e.g. your portfolio site).
+    Empty means no one may embed it. A bad entry stops the app at startup rather than being silently dropped."""
+    origins = (value or "").lower().split()
+    bad = [o for o in origins if not _ORIGIN.fullmatch(o)]
+    if bad:
+        raise ValueError(f"PRICELENS_FRAME_ANCESTORS: not an https origin: {', '.join(bad)}")
+    return origins
 
 
 def connect_readonly(path: Path) -> sqlite3.Connection:
@@ -40,9 +55,15 @@ def connect_readonly(path: Path) -> sqlite3.Connection:
     return conn
 
 
-def create_app(mode: str = "local", db_path: Path | None = None, root: Path | None = None) -> FastAPI:
+def create_app(mode: str = "local", db_path: Path | None = None, root: Path | None = None,
+               embed_origins: list[str] | None = None) -> FastAPI:
     if mode not in ("local", "demo"):
         raise ValueError("mode must be 'local' or 'demo'")
+    if embed_origins is None:
+        embed_origins = frame_ancestors(os.environ.get("PRICELENS_FRAME_ANCESTORS"))
+    if mode == "local":
+        embed_origins = []  # the writable app is never framed by another site (no clickjacking of its forms)
+    csp = CSP.format(frames=" ".join(embed_origins) or "'none'")
     root = (root or Path.cwd()).resolve()
     db_path = Path(db_path or root / "data" / ("demo.db" if mode == "demo" else "pricelens.db"))
     images_dir = (root / "demo" / "images") if mode == "demo" else (root / "data" / "redacted")
@@ -95,7 +116,11 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
         if not next.startswith("/") or next.startswith("//") or "\\" in next:
             next = "/"
         resp = RedirectResponse(next, status_code=303)
-        resp.set_cookie(cookie, value, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+        # Inside an iframe on another site, a SameSite=Lax cookie is never sent back, so the switch would seem
+        # to do nothing. When embedding is allowed, mark it None (which browsers require to be Secure, i.e. https).
+        embedded = bool(embed_origins)
+        resp.set_cookie(cookie, value, max_age=365 * 24 * 3600, httponly=True,
+                        samesite="none" if embedded else "lax", secure=embedded)
         return resp
 
     @app.middleware("http")
@@ -105,7 +130,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
             if origin and urlparse(origin).netloc != request.url.netloc:
                 return HTMLResponse("cross-origin request refused", status_code=403)
         resp = await call_next(request)
-        resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["Content-Security-Policy"] = csp
         resp.headers["X-Content-Type-Options"] = "nosniff"
         # same-origin, not no-referrer: with no-referrer, Chrome and Edge send "Origin: null" on our own form
         # posts, and the check above then refuses them. Other sites still get no referrer at all.

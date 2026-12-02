@@ -1,0 +1,24 @@
+# Render Blueprint for the public demo (https://render.com/docs/blueprint-spec).
+# Every merge to main rebuilds and redeploys it, so the hosted demo always runs the current code.
+#
+# Safe to put online by design: demo mode opens data/demo.db read-only, registers no write routes, serves only the
+# committed synthetic images, and never calls a model, so no API key is set here.
+services:
+  - type: web
+    name: pricelens-demo
+    runtime: python
+    plan: free
+    branch: main
+    autoDeploy: true
+    # data/demo.db is rebuilt from the committed demo/ files on every deploy (0 API calls); it is never committed.
+    buildCommand: pip install -r requirements.txt && python -m pricelens demo build
+    startCommand: python -m pricelens serve --mode demo --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.4
+      # The site(s) allowed to show the demo in an iframe, space-separated, e.g.
+      # "https://yourname.dev https://www.yourname.dev". Set it in the Render dashboard (sync: false keeps it out
+      # of this file). Left empty, no site may frame the demo.
+      - key: PRICELENS_FRAME_ANCESTORS
+        sync: false
