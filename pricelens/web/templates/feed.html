@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_post.html" import card with context %}
+{% block title %}Feed · PriceLens{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Feed</h1>
+  {% if writable and me %}<a class="btn-new" href="/posts/new">+ Post</a>{% endif %}
+</div>
+<p class="muted">What people are cooking, with the groceries behind it.</p>
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+{% if me %}
+<nav class="seg-group feed-tabs" aria-label="Feed">
+  {% for key, label in [("following", "Following"), ("everyone", "Everyone")] %}
+  {% if key == tab %}<span class="seg on" aria-current="page">{{ label }}</span>{% else %}<a class="seg" href="/feed{{ '?tab=everyone' if key == 'everyone' else '' }}">{{ label }}</a>{% endif %}
+  {% endfor %}
+</nav>
+{% endif %}
+{% if posts %}
+<div class="post-list">{% for p in posts %}{{ card(p, reactions) }}{% endfor %}</div>
+{% else %}
+<p class="empty">{% if tab == "following" %}Nothing here yet. Post something, or <a href="/people">follow people</a>
+  to see what they make. <a href="/feed?tab=everyone">See everyone's posts</a>.{% else %}No posts yet.{% endif %}</p>
+{% endif %}
+{% endblock %}

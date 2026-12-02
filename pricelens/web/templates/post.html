@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_post.html" import card with context %}
+{% from "_ui.html" import avatar %}
+{% block title %}{{ p.author.display_name }}'s post · PriceLens{% endblock %}
+{% block content %}
+<p class="muted"><a href="/feed">← Feed</a></p>
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+<div class="post-single">
+  {{ card(p, reactions, full=True) }}
+  <section class="card" id="comments">
+    <h2>Comments</h2>
+    {% if p.comments %}
+    <ul class="comments">
+      {% for c in p.comments %}
+      <li>{{ avatar(c, "sm") }}
+        <div><a href="/u/{{ c.username }}"><strong>{{ c.display_name }}</strong></a> <span class="muted small">{{ c.created_at | when }}</span>
+          <p>{{ c.body }}</p></div>
+        {% if writable and me and (me.id == c.user_id or me.username == p.author.username) %}
+        <form method="post" action="/comments/{{ c.id }}/delete"><button class="link small-btn" type="submit" title="Delete comment">✕</button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">No comments yet.</p>{% endif %}
+    {% if writable and me %}
+    <form class="comment-form" method="post" action="/posts/{{ p.id }}/comments">
+      {{ avatar(me, "sm") }}
+      <input id="c-body" name="body" required maxlength="280" placeholder="Add a comment…" aria-label="Comment">
+      <button type="submit">Post</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -567,6 +567,31 @@ direct messages, real payment integration.
 profiles + follows → avatars → groups linked to users + e-transfer Copy → fake demo users + static pages → README.
 On a `layer-6` branch with a pull request; each step tested before the next.
 
+### Layer 7: food posts, reactions and recipes (added 2026-12-02; built on the user's standing go-ahead)
+
+The user asked (2026-12-02) for a social area: post food photos, optionally link the groceries used, react to
+other people's posts, and post recipes whose page lists the ingredients with where they're sold and what you bought.
+They said to choose the recommended option for any open question. Decisions taken, with the reason:
+
+- **Who sees posts and recipes:** every logged-in account on this app (it's your household/friends server). The feed
+  has two tabs, *Following* (default) and *Everyone*. Why: a feed needs an audience, and receipts stay private.
+- **Linking groceries is optional and opt-in per item.** The post form lists items from *your own* verified
+  receipts; only ticked items are shown on the post (name, store, price, date), never the whole receipt.
+- **Reactions:** four fixed kinds (❤️ love, 😋 yum, 🔥 fire, 👏 clap), one of each per person, toggled. Plus short
+  comments (280 chars). Why fixed kinds: no free-text emoji input to validate, and counts stay meaningful.
+- **Photos:** same pipeline as profile pictures (real image only, re-encoded, metadata incl. GPS removed), long side
+  capped at 1280 px, stored by hash in `data/media/`.
+- **Recipes:** title, servings, minutes, ingredient rows (amount + item), steps, optional photo. A post can point to a
+  recipe. On the recipe page each ingredient shows the **cheapest latest price** and how many stores sell it (pooled,
+  verified prices, same as the Products page) and **when you last bought it** (your own receipts).
+- **"Nearby" stores:** the app has no location data and doesn't collect it, so "where it's sold" means the stores in
+  this app's verified price data. Why: tracking location would be a privacy cost the project avoids everywhere else.
+- **Demo:** fake posts, recipes, reactions and comments by the four fake users, with generated pictures, linked to
+  items from the synthetic receipts. Read-only, exported to the static site like everything else.
+
+**Not in this layer:** notifications, direct messages, hashtags, editing posts (delete and re-post instead),
+shopping lists, location.
+
 ### 4a. Pre-computed public demo (approved)
 
 Anyone can use the demo without logging in, with **no live AI calls and no uploads**:

@@ -1,0 +1,34 @@
+{% from "_ui.html" import avatar %}
+{# One post card, used by the feed, profiles, recipe pages and the post page. #}
+{% macro card(p, reactions, full=False) -%}
+<article class="post card" id="post-{{ p.id }}">
+  <header class="post-head">
+    <a class="person" href="/u/{{ p.author.username }}">{{ avatar(p.author, "md") }}
+      <span><strong>{{ p.author.display_name }}</strong><br><span class="muted small">@{{ p.author.username }} · {{ p.created_at | when }}</span></span></a>
+    {% if writable and me and me.username == p.author.username and full %}
+    <form method="post" action="/posts/{{ p.id }}/delete"><button class="quiet small-btn" type="submit">Delete</button></form>{% endif %}
+  </header>
+  {% if p.photo_sha256 %}<a class="post-photo" href="/posts/{{ p.id }}"><img src="/media/{{ p.photo_sha256 }}.jpg" alt="{{ p.body[:80] or 'Food photo' }}" loading="lazy"></a>{% endif %}
+  {% if p.body %}<p class="post-body">{{ p.body }}</p>{% endif %}
+  {% if p.recipe %}<p><a class="recipe-chip" href="/recipes/{{ p.recipe.id }}">📖 {{ p.recipe.title }}</a></p>{% endif %}
+  {% if p.items %}
+  <details class="groceries"{% if full %} open{% endif %}>
+    <summary>🛒 {{ p.items | length }} grocer{{ "ies" if p.items | length != 1 else "y" }} linked</summary>
+    <ul>{% for i in p.items %}<li><span>{{ i.name }}</span><span class="muted">{{ i.line_total_cents | money(i.currency) }} at {{ i.store }}, {{ i.purchase_date }}</span></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  <footer class="post-foot">
+    <div class="reactions">
+    {% for kind, emoji in reactions.items() %}
+      {% if writable and me %}
+      <form method="post" action="/posts/{{ p.id }}/react">
+        <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="next" value="{{ here }}">
+        <button class="react{{ ' on' if kind in p.mine }}" type="submit" title="{{ kind }}" aria-pressed="{{ 'true' if kind in p.mine else 'false' }}">{{ emoji }}{% if p.reactions[kind] %} <span>{{ p.reactions[kind] }}</span>{% endif %}</button>
+      </form>
+      {% elif p.reactions[kind] %}<span class="react">{{ emoji }} <span>{{ p.reactions[kind] }}</span></span>{% endif %}
+    {% endfor %}
+    </div>
+    {% if not full %}<a class="muted small" href="/posts/{{ p.id }}#comments">💬 {{ p.comment_count }} comment{{ "s" if p.comment_count != 1 }}</a>{% endif %}
+  </footer>
+</article>
+{%- endmacro %}

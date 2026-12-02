@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_ui.html" import avatar %}
+{% from "_post.html" import card with context %}
+{% block title %}{{ r.title }} · PriceLens{% endblock %}
+{% block content %}
+<p class="muted"><a href="/recipes">← Recipes</a></p>
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+<section class="card recipe-head">
+  {% if r.photo_sha256 %}<img class="recipe-photo" src="/media/{{ r.photo_sha256 }}.jpg" alt="{{ r.title }}">{% endif %}
+  <div>
+    <h1>{{ r.title }}</h1>
+    <p><a class="person" href="/u/{{ r.username }}">{{ avatar(r, "sm") }}<span>{{ r.display_name }}</span></a></p>
+    <p class="recipe-meta">{% if r.servings %}<span>🍽 Serves {{ r.servings }}</span>{% endif %}{% if r.minutes %}<span>⏱ {{ r.minutes }} min</span>{% endif %}<span>🧺 {{ ingredients | length }} ingredients</span></p>
+    {% if writable and me %}<p class="recipe-actions"><a class="btn-quiet" href="/posts/new?recipe={{ r.id }}">I made this</a>
+      {% if me.id == r.user_id %}<form method="post" action="/recipes/{{ r.id }}/delete"><button class="quiet" type="submit">Delete recipe</button></form>{% endif %}</p>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Ingredients and where to buy them</h2>
+  <p class="muted small">Cheapest latest price from verified receipts in this app (the same data as the Prices tab).
+    Stores are the ones people here shop at: the app doesn't track location.{% if me %} "You bought" comes from your own receipts.{% endif %}</p>
+  <div class="table-wrap">
+  <table class="shopping">
+    <thead><tr><th>Ingredient</th><th>Cheapest now</th><th class="num">Stores</th>{% if me %}<th>You bought</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for i in shopping %}
+      <tr>
+        <td><strong>{{ i.item }}</strong>{% if i.amount %} <span class="muted">· {{ i.amount }}</span>{% endif %}</td>
+        <td>{% if i.product and i.product.cheapest %}{{ i.product.cheapest_text }}
+              <span class="muted">at {% if i.product.cheapest_at | length > 1 %}{{ i.product.cheapest_at | length }} stores{% else %}{{ i.product.cheapest.store }}{% endif %}</span>
+              <br><a class="small" href="/product?name={{ i.product.name | urlq }}">price history →</a>
+            {% else %}<span class="muted">no prices yet</span>{% endif %}</td>
+        <td class="num">{{ i.product.stores if i.product else "—" }}</td>
+        {% if me %}<td>{% if i.mine %}{{ i.mine.line_total_cents | money(i.mine.currency) }} <span class="muted">at {{ i.mine.store }}, {{ i.mine.purchase_date }}</span>{% else %}<span class="muted">not yet</span>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% if r.steps %}
+<section class="card">
+  <h2>Steps</h2>
+  <ol class="steps">{% for s in r.steps.split("\n") if s.strip() %}<li>{{ s }}</li>{% endfor %}</ol>
+</section>
+{% endif %}
+
+{% if posts %}
+<h2>Made it</h2>
+<div class="post-list">{% for p in posts %}{{ card(p, reactions) }}{% endfor %}</div>
+{% endif %}
+{% endblock %}

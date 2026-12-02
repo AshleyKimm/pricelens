@@ -21,8 +21,8 @@ class AvatarError(ValueError):
     pass
 
 
-def clean(data: bytes) -> bytes:
-    """Validate and re-encode an uploaded picture. Raises AvatarError with a readable reason."""
+def _open(data: bytes) -> Image.Image:
+    """Decode an upload safely into an upright RGB image, or raise AvatarError with a readable reason."""
     if not data:
         raise AvatarError("choose a picture first")
     if len(data) > MAX_BYTES:
@@ -34,14 +34,32 @@ def clean(data: bytes) -> bytes:
             probe.verify()                                   # structural check, before decoding pixels
         with Image.open(io.BytesIO(data)) as im:
             im = ImageOps.exif_transpose(im)                 # phone photos: honour the rotation flag, then drop it
-            im = ImageOps.fit(im.convert("RGB"), (SIZE, SIZE), Image.LANCZOS)   # centre crop to a square
+            return im.convert("RGB")
     except AvatarError:
         raise
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise AvatarError("that file isn't a picture Pillow can read (try a JPEG or PNG)")
+
+
+def _jpeg(im: Image.Image) -> bytes:
     out = io.BytesIO()
     im.save(out, "JPEG", quality=88, optimize=True)          # no exif= argument: nothing carried over
     return out.getvalue()
+
+
+def clean(data: bytes) -> bytes:
+    """A profile picture: validated, centre-cropped to a 256x256 square, re-encoded without metadata."""
+    return _jpeg(ImageOps.fit(_open(data), (SIZE, SIZE), Image.LANCZOS))
+
+
+PHOTO_MAX = 1280
+
+
+def photo(data: bytes) -> bytes:
+    """A post or recipe photo (Layer 7): same checks, keeps its shape, long side at most 1280 px."""
+    im = _open(data)
+    im.thumbnail((PHOTO_MAX, PHOTO_MAX), Image.LANCZOS)
+    return _jpeg(im)
 
 
 def save(data: bytes, folder: Path) -> str:

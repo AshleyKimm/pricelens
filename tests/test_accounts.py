@@ -225,3 +225,21 @@ def test_avatar_saved_by_hash(tmp_path):
 def test_generated_demo_avatar_is_a_real_square_jpeg():
     with Image.open(io.BytesIO(avatars.generated("a", 0))) as im:
         assert im.size == (256, 256) and im.format == "JPEG"
+
+
+def test_cli_reset_password(tmp_path, monkeypatch, capsys):
+    from pricelens import cli
+    path = tmp_path / "x.db"
+    c = db.connect(path)
+    uid = A.create_user(c, "alex", "password123")
+    token = A.start_session(c, uid)
+    c.close()
+    monkeypatch.setenv("PRICELENS_DB", str(path))
+    answers = iter(["brand-new-pass", "brand-new-pass"])
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": next(answers))
+    assert cli.main(["user", "reset-password", "alex"]) == 0
+    c = db.connect(path)
+    assert A.authenticate(c, "alex", "brand-new-pass") and A.session_user(c, token) is None
+    c.close()
+    assert cli.main(["user", "reset-password", "nobody"]) == 2
+    assert cli.main(["user", "list"]) == 0 and "@alex" in capsys.readouterr().out

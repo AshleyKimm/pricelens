@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}New recipe · PriceLens{% endblock %}
+{% block content %}
+<p class="muted"><a href="/recipes">← Recipes</a></p>
+<h1>New recipe</h1>
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+<form class="stack wide" method="post" action="/recipes/new" enctype="multipart/form-data">
+  <input type="hidden" name="rows" value="{{ rows | length }}">
+  <section class="card">
+    <label>Title <input id="r-title" name="title" value="{{ f.title or '' }}" required maxlength="100" placeholder="Weeknight fried rice"></label>
+    <div class="fields">
+      <label>Serves <input id="r-serv" name="servings" value="{{ f.servings or '' }}" size="4" inputmode="numeric"></label>
+      <label>Minutes <input id="r-min" name="minutes" value="{{ f.minutes or '' }}" size="5" inputmode="numeric"></label>
+    </div>
+    <label>Photo <span class="muted small">(optional)</span> <input id="r-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+  </section>
+  <section class="card">
+    <h2>Ingredients</h2>
+    <p class="muted small">Name each item the way it's sold ("eggs", "jasmine rice"): that's what prices are looked up by.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Amount</th><th>Ingredient</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr><td><input id="ra{{ loop.index0 }}" name="amt_{{ loop.index0 }}" value="{{ row.amount or '' }}" maxlength="40" size="10" placeholder="2 cups" aria-label="Amount {{ loop.index }}"></td>
+            <td><input id="ri{{ loop.index0 }}" name="ing_{{ loop.index0 }}" value="{{ row.item or '' }}" maxlength="80" placeholder="rice" aria-label="Ingredient {{ loop.index }}"></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if rows | length < 40 %}<button class="quiet" type="submit" name="action" value="more" formnovalidate>Add 5 more rows</button>{% endif %}
+  </section>
+  <section class="card">
+    <label>Steps <span class="muted small">(one per line)</span>
+      <textarea id="r-steps" name="steps" rows="8" maxlength="8000" placeholder="Cook the rice the day before.&#10;Fry the eggs…">{{ f.steps or '' }}</textarea></label>
+  </section>
+  <button type="submit" name="action" value="save">Save recipe</button>
+</form>
+{% endblock %}
