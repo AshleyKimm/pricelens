@@ -55,6 +55,29 @@ All screenshots use the synthetic demo data (fake stores, prices and names), in 
 
 ![A receipt: the redacted image next to the extracted lines and the result of each check](docs/screenshots/receipt.png)
 
+### Public demo (hosted, auto-updating)
+
+`render.yaml` deploys the demo to Render's free tier. Render watches `main`, so **every merge rebuilds and redeploys
+it**: the hosted demo always runs the current code, with nothing to update by hand. The build step runs
+`python -m pricelens demo build` (0 API calls) and starts `serve --mode demo`. No API key is set.
+
+One-time setup: in Render, choose **New → Blueprint**, pick this repo, and set `PRICELENS_FRAME_ANCESTORS` to the site
+that embeds the demo (e.g. `https://yourname.dev`). Then embed it:
+
+```html
+<iframe src="https://pricelens-demo.onrender.com" title="PriceLens demo" loading="lazy"
+        style="width:100%;height:820px;border:0;border-radius:16px"></iframe>
+```
+
+- **Only the listed site may frame it.** The CSP `frame-ancestors` comes from that setting, and each entry must be a plain
+  `https://` origin, otherwise the app won't start. Unset means no one may frame it. **Local mode is never frameable**,
+  whatever the setting, so its forms can't be clickjacked.
+- **The switches work inside the iframe.** When embedding is on, the units/theme cookies are `SameSite=None; Secure`,
+  so the browser sends them back from inside another site. Browsers that block all third-party cookies will forget
+  the choice between pages, and nothing else breaks.
+- **Free tier:** the service sleeps after about 15 minutes with no visitors, and the first visit after that takes
+  about 30 seconds to wake it.
+
 **Demo mode is read-only twice over:** the write routes aren't registered, *and* the SQLite connection is opened
 `mode=ro`, so even a bug can't write. It needs no API key. It serves only images from `demo/images`, looked up by hash.
 The chart is inline SVG drawn in Python (no JS, strict CSP: `default-src 'none'`).
@@ -290,4 +313,6 @@ pricelens/   cli, pipeline, extract (Claude/replay/fake), gemini, redact, verify
              categorize/labeling, units, reliability/batch/audit, split/groups/manual (Layer 5), web/, demo
 tests/       unit tests (no network, no API calls)
 evals/       synthetic receipts; CORD download + eval runner
+docs/        README screenshots (synthetic demo data)
+render.yaml  public demo deploy: rebuilt and redeployed on every merge to main
 ```
