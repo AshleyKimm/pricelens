@@ -23,7 +23,7 @@ from .. import accounts, db
 from ..categories import CATEGORIES, category_label
 from ..money import format_amount
 from ..units import DEFAULT_SYSTEM, SYSTEMS
-from . import people, splitting, views
+from . import people, social, splitting, views
 
 HERE = Path(__file__).parent
 CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; "
@@ -32,6 +32,16 @@ THEMES = ("auto", "light", "dark")
 # A site allowed to show this app in an iframe: https, a host name, optional port. Nothing else, so the value can't
 # smuggle another directive into the header.
 _ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?")
+
+
+def when(stamp: str | None) -> str:
+    """'2026-11-28 18:30:00' -> 'Nov 28, 2026'. A date, not "3 hours ago", so a static export stays true."""
+    from datetime import datetime
+    try:
+        d = datetime.fromisoformat(str(stamp))
+    except ValueError:
+        return str(stamp or "")
+    return f"{d:%b} {d.day}, {d.year}"
 
 
 def frame_ancestors(value: str | None) -> list[str]:
@@ -72,6 +82,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     db_path = Path(db_path or root / "data" / ("demo.db" if mode == "demo" else "pricelens.db"))
     images_dir = (root / "demo" / "images") if mode == "demo" else (root / "data" / "redacted")
     avatars_dir = root / "data" / ("demo_avatars" if mode == "demo" else "avatars")
+    media_dir = root / "data" / ("demo_media" if mode == "demo" else "media")
     writable = mode == "local"
 
     app = FastAPI(title="PriceLens", docs_url=None, redoc_url=None, openapi_url=None)
@@ -80,6 +91,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     templates.env.filters["money"] = lambda v, cur="USD": format_amount(v, cur)
     templates.env.filters["urlq"] = lambda v: quote(str(v), safe="")
     templates.env.filters["cat"] = category_label
+    templates.env.filters["when"] = when
     # ?v=<hash of the stylesheet>: a changed style.css gets a new URL, so browsers never show a stale cached copy.
     css_version = hashlib.sha256((HERE / "static" / "style.css").read_bytes()).hexdigest()[:10]
     js_version = hashlib.sha256((HERE / "static" / "copy.js").read_bytes()).hexdigest()[:10]
@@ -177,6 +189,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     splitting.register(app, conn=conn, page=page, writable=writable, me_id=me_id)
     people.register(app, conn=conn, page=page, writable=writable, avatars_dir=avatars_dir,
                     throttle=accounts.LoginThrottle())
+    social.register(app, conn=conn, page=page, writable=writable, media_dir=media_dir, me_id=me_id)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request, q: str = ""):

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}New post · PriceLens{% endblock %}
+{% block content %}
+<p class="muted"><a href="/feed">← Feed</a></p>
+<h1>Share what you made</h1>
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+<form class="stack wide" method="post" action="/posts/new" enctype="multipart/form-data">
+  <section class="card">
+    <label>Photo <input id="p-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+    <p class="muted small">Up to 5 MB. It's re-saved without hidden photo data such as the location it was taken.</p>
+    <label>Caption <textarea id="p-body" name="body" rows="4" maxlength="2000" placeholder="Sheet-pan chicken, ready in 30 minutes…">{{ f.body or '' }}</textarea></label>
+    {% if all_recipes %}
+    <label>Recipe <span class="muted small">(optional)</span>
+      <select id="p-recipe" name="recipe_id"><option value="">No recipe</option>
+        {% for r in all_recipes %}<option value="{{ r.id }}"{% if f.recipe_id == r.id | string %} selected{% endif %}>{{ r.title }} · {{ r.display_name }}</option>{% endfor %}
+      </select></label>
+    {% endif %}
+    <p class="muted small"><a href="/recipes/new">Write a new recipe</a> first if you want to attach your own.</p>
+  </section>
+
+  <section class="card">
+    <h2>Link your groceries <span class="muted small">(optional)</span></h2>
+    {% if items %}
+    <p class="muted small">Tick what went into it. Only the ticked items are shown on your post (item, store, price and
+      date), never the rest of the receipt.</p>
+    <div class="item-picker">
+      {% for i in items %}
+      <label class="pick"><input type="checkbox" name="item" value="{{ i.id }}"{% if i.id in picked %} checked{% endif %}>
+        <span><strong>{{ i.name }}</strong><br><span class="muted small">{{ i.line_total_cents | money(i.currency) }} · {{ i.store }} · {{ i.purchase_date }}</span></span></label>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted">You have no verified receipts yet, so there's nothing to link. That's fine: posts don't need groceries.</p>{% endif %}
+  </section>
+  <button type="submit">Post</button>
+</form>
+{% endblock %}

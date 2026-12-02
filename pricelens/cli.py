@@ -319,6 +319,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="local mode: also listen on your home network (everyone must log in; plain HTTP)")
     sv.set_defaults(func=cmd_serve)
 
+    us = sub.add_parser("user", help="accounts: list them, or set a forgotten password (asks for the new one)")
+    us.add_argument("action", choices=["list", "reset-password"])
+    us.add_argument("username", nargs="?")
+    us.set_defaults(func=cmd_user)
+
     dm = sub.add_parser("demo", help="export or rebuild the pre-computed public demo (no API calls)")
     dm.add_argument("action", choices=["export", "build", "static"],
                     help="build: rebuild data/demo.db; static: render it as a static site (for GitHub Pages)")
@@ -411,6 +416,38 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_user(args) -> int:
+    """Runs on the computer that holds the database, which is already trusted: no email server needed."""
+    from . import accounts
+    conn = db.connect(os.environ.get("PRICELENS_DB", str(ROOT / "data" / "pricelens.db")))
+    try:
+        if args.action == "list":
+            for u in conn.execute("SELECT id, username, display_name, created_at FROM users ORDER BY id"):
+                print(f"{u['id']:>4}  @{u['username']:<20} {u['display_name']:<30} {u['created_at']}")
+            return 0
+        user = accounts.by_username(conn, args.username or "")
+        if user is None:
+            print(f"no account @{args.username}", file=sys.stderr)
+            return 2
+        import getpass
+        new = getpass.getpass(f"New password for @{user['username']}: ")
+        if new != getpass.getpass("Again: "):
+            print("the two passwords don't match", file=sys.stderr)
+            return 2
+        try:
+            hashed = accounts.hash_password(new)
+        except accounts.AccountError as e:
+            print(e, file=sys.stderr)
+            return 2
+        with conn:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hashed, user["id"]))
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+        print(f"Password changed for @{user['username']}; every device was logged out.")
+        return 0
+    finally:
+        conn.close()
+
+
 def cmd_demo(args) -> int:
     from . import demo
     if args.action == "export":
@@ -424,7 +461,8 @@ def cmd_demo(args) -> int:
     else:
         out = demo.build(ROOT, ROOT / "data" / "demo.db")
         print(f"Built data/demo.db: {out['receipts']} receipts, {out['labels']} labels, "
-              f"1 example split group over {out['group_receipts']} receipts (0 API calls)")
+              f"1 example split group over {out['group_receipts']} receipts, {out['users']} fake users, "
+              f"{out['posts']} posts, {out['recipes']} recipes (0 API calls)")
     return 0
 
 

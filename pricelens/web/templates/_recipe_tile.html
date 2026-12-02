@@ -1,0 +1,7 @@
+<li class="card recipe-tile">
+  <a href="/recipes/{{ r.id }}">
+    {% if r.photo_sha256 %}<img src="/media/{{ r.photo_sha256 }}.jpg" alt="" loading="lazy">{% else %}<span class="recipe-ph" aria-hidden="true">🍲</span>{% endif %}
+    <strong>{{ r.title }}</strong>
+  </a>
+  <p class="muted small">by <a href="/u/{{ r.username }}">{{ r.display_name }}</a> · {{ r.n_ingredients }} ingredient{{ "s" if r.n_ingredients != 1 }}{% if r.minutes %} · {{ r.minutes }} min{% endif %}</p>
+</li>

@@ -4,10 +4,10 @@
 
 Photograph a store receipt, use a vision AI model to extract the store, date, and line items, and
 **verify the result with code** before it enters a price history database. Then search a product
-and compare its price across stores and over time.
+and compare its price across stores and over time, split bills with friends, and share what you cook.
 
-> Status: **Layers 1-5 built** (extraction + verification, categorization, web interface, reliability, expense
-> splitter). All evals are complete.
+> Status: **Layers 1-7 built** (extraction + verification, categorization, web interface, reliability, expense
+> splitter, accounts and profiles, food posts and recipes). All evals are complete.
 > See [PLAN.md](PLAN.md) for the full plan and the reasoning behind each decision.
 
 ## What it does
@@ -34,18 +34,22 @@ and compare its price across stores and over time.
 ```bash
 .venv\Scripts\python -m pricelens demo build              # rebuild data/demo.db from committed files (0 API calls)
 .venv\Scripts\python -m pricelens serve --mode demo       # http://127.0.0.1:8000, fake data, read-only
-.venv\Scripts\python -m pricelens serve                   # local mode: your database, correction forms
+.venv\Scripts\python -m pricelens serve                   # local mode: your database; log in (first visit: sign up)
+.venv\Scripts\python -m pricelens serve --lan             # same, also reachable from your home network
 ```
 
-- **Products:** search, plus the lowest current price and how many stores sell it.
+- **Feed:** food posts from people you follow (or everyone), with reactions, comments and optional linked groceries.
+- **Prices:** search, plus the lowest current price and how many stores sell it.
 - **Product page:** latest price per store (with variety), the price-over-time chart, price changes, and every purchase.
 - **Receipts:** the redacted image next to the extracted lines and the result of each check.
 - **Labels:** AI labels with review flags. In local mode each row has a correction form, and corrections become regression cases.
 - **Split bills:** groups, a per-line split page and a settle-up summary (see below). The demo has one read-only example group.
 - **Type in a receipt** (local mode): a form for receipts without a photo, checked by the same rules as AI output.
+- **Recipes:** ingredients with the cheapest current price and store for each, and when you last bought it.
+- **People and profiles:** picture, bio, followers and following, posts and recipes, and an e-Transfer Copy button.
 
 The header has two switches: imperial/metric units, and the theme (auto follows the OS, or pick light or dark). Both are
-cookies set by a plain link, so the site still runs no JavaScript.
+cookies set by a plain link. The only JavaScript is a 60-line, same-origin script for the Copy buttons.
 
 All screenshots use the synthetic demo data (fake stores, prices and names), in light mode.
 
@@ -61,7 +65,8 @@ All screenshots use the synthetic demo data (fake stores, prices and names), in 
 
 The demo is read-only with fixed fake data, so every page can be rendered ahead of time: `python -m pricelens demo
 static` visits the demo app in-process, follows every internal link from `/`, and writes one HTML file per page
-(108 pages: the whole site in imperial, and again under `metric/`). The workflow `.github/workflows/pages.yml` runs on
+(156 pages, including the fake users' profiles, posts and recipes: the whole site in imperial, and again under
+`metric/`). The workflow `.github/workflows/pages.yml` runs on
 **every merge to `main`**: tests, then `demo build` + `demo static`, then publish to GitHub Pages. So the demo always
 runs the current code, with nothing to update by hand, no server and no API key.
 
@@ -212,6 +217,62 @@ Then tick who shares each line. Each person is a toggle; "Custom split" takes sh
 - **Not built (yet):** a browser photo-upload page. Real photos may only go to a no-training provider, and a browser
   upload needs a new dependency (`python-multipart`), so photos go through `pricelens add photo.jpg` for now.
 
+## Accounts, profiles and e-Transfer (Layer 6)
+
+Local mode needs a login. The first account created takes over the receipts and groups that existed before, so
+upgrading loses nothing. `serve --lan` makes the app reachable from phones and laptops on your home network (plain
+HTTP, so it warns that passwords cross your Wi-Fi unencrypted; use it only on a network you trust). Anyone who can reach
+the app can sign up.
+
+| Profile | People |
+|---|---|
+| ![A profile with picture, bio, follower counts and an e-Transfer Copy button](docs/screenshots/profile.png) | ![The People page: everyone on this app, with follower counts](docs/screenshots/people.png) |
+
+- **Passwords:** scrypt from the standard library (salted, 16 MB of memory per guess), compared in constant time.
+  Logging in as a non-existent user costs the same as a wrong password, so timing doesn't reveal usernames. After 5
+  wrong passwords for a username, each try waits 2 s, 4 s, 8 s... (capped at 15 minutes).
+- **Sessions:** a random token in an `HttpOnly; SameSite=Lax` cookie (`Secure` over HTTPS). The database stores only
+  the token's SHA-256, so a copied database can't log anyone in. 30-day expiry; changing your password logs out every
+  other device. Every POST also passes the same-origin check.
+- **Who sees what:** your receipts are yours, plus members of a group a receipt is in. Product prices are pooled
+  (store, date, price, never who bought it), because pooled prices are the point of the app. Groups are visible
+  to their members only; a group you can't see is a 404, not a 403, so it doesn't reveal that it exists.
+- **Profile pictures:** uploaded with `python-multipart` (the one new dependency), opened with Pillow, which refuses
+  anything that isn't a real image or that decodes to more than 40 million pixels, centre-cropped to 256x256 and
+  re-saved as JPEG. Re-saving drops all metadata, including a phone photo's GPS location. Stored and served by hash.
+- **Split bills with accounts:** add people you follow in one click, or type a name for someone without an account
+  and **link** them later. Their lines and the receipts they paid move to the account in one transaction.
+- **e-Transfer:** save an Interac e-Transfer email or phone (validated, phone normalized to `416-555-0199`). Settle up
+  shows it next to each payment, with **Copy email** and **Copy amount** buttons; profiles show it only to the person
+  and to people who share a group with them.
+- **The Copy button** is `static/copy.js`: the CSP allows scripts from this site only (`script-src 'self'`, no inline
+  code). Buttons start `hidden`, so without JavaScript there's no dead button. `navigator.clipboard` needs HTTPS or
+  localhost, so on plain HTTP over Wi-Fi it falls back to the older `execCommand("copy")`.
+
+## Food posts and recipes (Layer 7)
+
+| Feed | Recipe: where to buy each ingredient |
+|---|---|
+| ![The feed: a food post with a photo, a recipe link, linked groceries and reactions](docs/screenshots/feed.png) | ![A recipe with the cheapest store for each ingredient](docs/screenshots/recipe.png) |
+
+- **Posts:** a photo, a caption, or both, plus an optional recipe. Photos go through the same cleaning as profile
+  pictures, with the long side capped at 1280 px.
+- **Linking groceries is optional and per item.** The form lists lines from *your own verified* receipts; only the
+  ticked ones are shown on the post (item, store, price, date), never the rest of the receipt. The server checks
+  ownership again, so a crafted request can't link someone else's purchase.
+- **Reactions:** ❤️ 😋 🔥 👏, one of each per person, click again to take it back. Comments up to 280 characters; you
+  can delete your own, and any comment on your own post.
+- **Feed:** *Following* (you + people you follow) or *Everyone*. Dates are absolute ("Nov 28, 2026"), so the static
+  demo never goes stale.
+- **Recipes:** title, servings, minutes, ingredients (amount + item), steps, optional photo, and the posts that say
+  "I made this". Each ingredient is looked up in the verified price data: the **cheapest latest price** and store,
+  how many stores sell it, a link to its price history, and **when you last bought it** (from your own receipts).
+  If the full name isn't found, it tries shorter tails ("free-range eggs" -> "eggs").
+- **"Nearby":** the app has no location data and doesn't collect it, so "where it's sold" means the stores in this
+  app's verified prices. Adding location would be a privacy cost the project avoids everywhere else.
+- **Demo:** four fake users with generated pictures, 5 posts with generated food pictures, 4 recipes, reactions and
+  comments, all fake and read-only.
+
 ## Eval results
 
 Full report, with 95% intervals and every failure listed: [evals/RESULTS.md](evals/RESULTS.md).
@@ -291,6 +352,8 @@ prices measures it directly.
   images from the public/fake data folders** (`evals/data/cord`, `evals/synthetic`, `demo/receipts`).
   Real receipts are refused before any processing. Requests also send `store: false`.
 - **Keys:** API keys live in `.env` (gitignored) and are only read server-side.
+- **Accounts and social data never go to a model:** names, passwords, e-Transfer details, profile pictures, posts,
+  comments and recipes stay in the local database and `data/` folders. Only receipt images are ever sent, as above.
 
 ## Known limitations
 - Redaction relies on OCR finding the TOTAL line. When it can't, the receipt is held back rather than guessed at,
@@ -308,6 +371,12 @@ prices measures it directly.
 - Ambiguous numeric dates (03/04/26) are resolved by a configured locale (default US).
 - A line printed with no price (a free add-on) can't be told apart from an unreadable price, so the receipt is
   flagged for review. Fixing this needs a way for the model to say "no price printed", which is a schema change.
+- `serve --lan` is plain HTTP: fine on a home network you trust, not on public Wi-Fi. HTTPS would need a certificate.
+- There's no password reset by email (no email server). On the computer that runs the app,
+  `python -m pricelens user reset-password <username>` sets a new one and logs that account out everywhere.
+- Sign-up is open to anyone who can reach the app. That's the point on a home network, but it isn't an internet service.
+- Recipe ingredients are matched to products by name. "Large eggs" finds "eggs"; "scallions" won't find "green onions".
+- Receipts added on the command line (`pricelens add`) belong to the first account.
 
 ## Design decisions
 See [PLAN.md](PLAN.md). Each choice there has a one-line "Why".
@@ -315,8 +384,8 @@ See [PLAN.md](PLAN.md). Each choice there has a one-line "Why".
 ## Project layout
 ```
 pricelens/   cli, pipeline, extract (Claude/replay/fake), gemini, redact, verify, money, dates, prices, db, policy,
-             categorize/labeling, units, reliability/batch/audit, split/groups/manual (Layer 5), web/, demo,
-             static_site (demo as static pages for GitHub Pages)
+             categorize/labeling, units, reliability/batch/audit, split/groups/manual (Layer 5),
+             accounts/avatars (Layer 6), social (Layer 7), web/, demo, static_site (demo as static pages)
 tests/       unit tests (no network, no API calls)
 evals/       synthetic receipts; CORD download + eval runner
 docs/        README screenshots (synthetic demo data)

@@ -1,0 +1,8 @@
+{% from "_post.html" import card with context %}
+{% if user_recipes %}
+<h2>Recipes</h2>
+<ul class="recipe-grid">{% for r in user_recipes %}{% include "_recipe_tile.html" %}{% endfor %}</ul>
+{% endif %}
+<h2>Posts</h2>
+{% if posts %}<div class="post-list">{% for p in posts %}{{ card(p, reactions) }}{% endfor %}</div>
+{% else %}<p class="empty">No posts yet.</p>{% endif %}

@@ -15,13 +15,16 @@
 {%- elif path.startswith("/labels") %}{% set section = "labels" %}
 {%- elif path.startswith("/groups") %}{% set section = "groups" %}
 {%- elif path.startswith("/people") or path.startswith("/u/") %}{% set section = "people" %}
+{%- elif path.startswith("/feed") or path.startswith("/posts") %}{% set section = "feed" %}
+{%- elif path.startswith("/recipes") %}{% set section = "recipes" %}
 {%- elif path.startswith("/settings") or path in ("/login", "/register") %}{% set section = "account" %}
 {%- else %}{% set section = "products" %}{% endif -%}
 <header class="top">
   <div class="top-row">
     <a class="brand" href="/">PriceLens</a>
     <nav class="tabs" aria-label="Sections">
-      {% for key, href, label in [("products", "/", "Products"), ("receipts", "/receipts", "Receipts"),
+      {% for key, href, label in [("feed", "/feed", "Feed"), ("products", "/", "Prices"),
+                                  ("recipes", "/recipes", "Recipes"), ("receipts", "/receipts", "Receipts"),
                                   ("groups", "/groups", "Split bills"), ("people", "/people", "People"),
                                   ("labels", "/labels", "Labels")] %}
       <a class="tab" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>

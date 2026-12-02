@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Recipes · PriceLens{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Recipes</h1>
+  {% if writable and me %}<a class="btn-new" href="/recipes/new">+ Recipe</a>{% endif %}
+</div>
+<p class="muted">Open a recipe to see its ingredients, the cheapest store for each one, and when you last bought it.</p>
+{% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
+{% if rows %}<ul class="recipe-grid">{% for r in rows %}{% include "_recipe_tile.html" %}{% endfor %}</ul>
+{% else %}<p class="empty">No recipes yet.{% if writable and me %} <a href="/recipes/new">Add the first one</a>.{% endif %}</p>{% endif %}
+{% endblock %}
