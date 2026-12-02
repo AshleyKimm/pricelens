@@ -44,6 +44,17 @@ and compare its price across stores and over time.
 - **Split bills:** groups, a per-line split page and a settle-up summary (see below). The demo has one read-only example group.
 - **Type in a receipt** (local mode): a form for receipts without a photo, checked by the same rules as AI output.
 
+The header has two switches: imperial/metric units, and the theme (auto follows the OS, or pick light or dark). Both are
+cookies set by a plain link, so the site still runs no JavaScript.
+
+All screenshots use the synthetic demo data (fake stores, prices and names), in light mode.
+
+| Compare prices | Price history |
+|---|---|
+| ![Product search with the best latest price per product](docs/screenshots/products.png) | ![Milk: latest price per store and a price-over-time chart](docs/screenshots/product.png) |
+
+![A receipt: the redacted image next to the extracted lines and the result of each check](docs/screenshots/receipt.png)
+
 **Demo mode is read-only twice over:** the write routes aren't registered, *and* the SQLite connection is opened
 `mode=ro`, so even a bug can't write. It needs no API key. It serves only images from `demo/images`, looked up by hash.
 The chart is inline SVG drawn in Python (no JS, strict CSP: `default-src 'none'`).
@@ -137,7 +148,24 @@ A run ends with a summary like `19 verified | 2 flagged | 1 failed | 0 already s
 ## Splitting bills (Layer 5)
 
 Make a group, add people, add receipts and say who paid each one, then tick who shares each line. The group page
-shows each person's balance and the payments that settle it, e.g. "Jordan pays Alex $22.24".
+shows each person's balance and the payments that settle it, e.g. "Jordan pays Sam $22.24".
+
+![A group: settle-up payments, balances, receipts and people](docs/screenshots/group.png)
+
+**Two ways to add a bill to a group** (local mode), both on the group page:
+
+- **Choose a saved receipt.** Every saved receipt is listed with its own "Paid by" choice and an Add button. One that
+  can't be added still shows, with the reason ("needs review first", "in CAD, this group is USD", "already in this
+  group"), so a receipt is never silently missing from the list.
+- **Type in a bill.** Store, date, who paid, the lines as printed, tax and total. It's checked by the same `verify()`
+  as AI output, saved only if it passes, and added to the group in one step. If a check fails nothing is saved, the
+  form keeps what you typed, and it says which check failed:
+
+![Typing in a bill: the items add up to $18.50 but the subtotal says $18.05, so check V1 stops it](docs/screenshots/bill-check.png)
+
+Then tick who shares each line. Each person is a toggle; "Custom split" takes shares, percents or exact amounts:
+
+![Splitting a receipt line by line](docs/screenshots/split.png)
 
 - **Only verified receipts can be split.** A receipt that fails a check can't be added, and one that stops being
   verified later (corrected or re-checked) is left out of the totals until it passes again.

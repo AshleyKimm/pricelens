@@ -6,13 +6,14 @@
 {% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
 {% if err %}<p class="flash err">{{ err }}</p>{% endif %}
 
+<section class="card">
 <h2>Settle up</h2>
 {% if not v.receipts %}<p class="empty">Add a receipt to start.</p>
 {% else %}
   {% if not v.complete %}<p class="flash err">Some receipts aren't fully assigned yet. They're left out of the totals below until every line has someone.</p>{% endif %}
   {% if v.payments %}
   <ul class="payments">
-    {% for p in v.payments %}<li><strong>{{ v.members[p.from_person] }}</strong> pays <strong>{{ v.members[p.to_person] }}</strong> {{ p.cents | money(v.currency) }}</li>{% endfor %}
+    {% for p in v.payments %}<li><strong>{{ v.members[p.from_person] }}</strong> pays <strong>{{ v.members[p.to_person] }}</strong> <span class="amt">{{ p.cents | money(v.currency) }}</span></li>{% endfor %}
   </ul>
   <p class="muted small">{{ v.payments | length }} payment{{ "s" if v.payments | length != 1 }}. Settling up never takes more payments than one fewer than the number of people with a balance.</p>
   {% elif v.balances %}<p>Everyone is even. Nothing to pay.</p>{% endif %}
@@ -28,11 +29,14 @@
   </table>
   </div>
 {% endif %}
+</section>
 
+<section class="card">
 <h2>Receipts</h2>
+{% if not v.receipts %}<p class="muted">None yet. Add one below.</p>{% endif %}
 {% if v.receipts %}
 <div class="table-wrap">
-<table>
+<table class="choices">
   <thead><tr><th>Receipt</th><th>Paid by</th><th class="num">Total</th><th>Lines assigned</th>{% if writable %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for gr in v.receipts %}{% set r = gr.receipt %}
@@ -50,23 +54,94 @@
 </table>
 </div>
 {% endif %}
+</section>
 
+<section class="card">
 <h2>People</h2>
-<p>{% for p, n in v.members.items() %}{{ n }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">Nobody yet.</span>{% endfor %}</p>
+{% if v.members %}<ul class="chips">{% for p, n in v.members.items() %}<li class="chip"><span class="av" aria-hidden="true">{{ n[:1] | upper }}</span>{{ n }}</li>{% endfor %}</ul>
+{% else %}<p class="muted">Nobody yet.</p>{% endif %}
 {% if writable %}
 <form class="inline" method="post" action="/groups/{{ v.id }}/members">
-  <label>Name <input id="m-name" name="name" required maxlength="60"></label>
+  <label>Name <input id="m-name" name="name" required maxlength="60" placeholder="e.g. Alex"></label>
   <button type="submit">Add person</button>
 </form>
+{% endif %}
+</section>
 
-<h2>Add a receipt</h2>
+{% if writable %}
+<section class="card">
+<h2 id="add-bill">Add a bill</h2>
 {% if not v.members %}<p class="muted">Add people first, so you can say who paid.</p>
-{% elif addable %}
-<form class="inline" method="post" action="/groups/{{ v.id }}/receipts">
-  <label>Receipt <select id="r-id" name="receipt_id">{% for r in addable %}<option value="{{ r.id }}">#{{ r.id }} {{ r.store_name_raw or "?" }}, {{ r.purchase_date or "?" }}, {{ r.total_cents | money(r.currency) }}</option>{% endfor %}</select></label>
-  <label>Paid by <select id="r-payer" name="payer_id">{% for p, n in v.members.items() %}<option value="{{ p }}">{{ n }}</option>{% endfor %}</select></label>
-  <button type="submit">Add</button>
-</form>
-{% else %}<p class="muted">No verified {{ v.currency }} receipts left to add. <a href="/receipts/new">Type one in</a>.</p>{% endif %}
+{% else %}
+<h3 id="saved">Choose a saved receipt</h3>
+{% if choices %}
+<div class="table-wrap">
+<table class="choices">
+  <thead><tr><th>Receipt</th><th>Date</th><th class="num">Total</th><th>Add to this group</th></tr></thead>
+  <tbody>
+  {% for r in choices %}
+    <tr{% if r.reason %} class="muted"{% endif %}>
+      <td><a href="/receipts/{{ r.id }}">#{{ r.id }} {{ r.store_name_raw or "?" }}</a></td>
+      <td>{{ r.purchase_date or "?" }}</td>
+      <td class="num">{{ r.total_cents | money(r.currency) }}</td>
+      <td>{% if r.reason %}<span class="small">{{ r.reason }}</span>
+        {% else %}<form class="inline" method="post" action="/groups/{{ v.id }}/receipts">
+          <input type="hidden" name="receipt_id" value="{{ r.id }}">
+          <label>Paid by <select id="r-payer-{{ r.id }}" name="payer_id">{% for p, n in v.members.items() %}<option value="{{ p }}">{{ n }}</option>{% endfor %}</select></label>
+          <button type="submit">Add</button>
+        </form>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No saved receipts yet. Use <a href="/receipts/new">+ Type in a receipt</a> or
+  <code>python -m pricelens add</code>, or type the bill in below.</p>
+{% endif %}
+
+<h3>Or type in a bill</h3>
+<details class="addbill"{% if bill_open %} open{% endif %}>
+  <summary>Type in a bill</summary>
+  <p class="muted small">Copy the numbers as printed. It's checked like any receipt (items add up to the subtotal,
+    subtotal + tax + fees to the total), saved only if it passes, and added to this group in {{ v.currency }}.</p>
+  {% if issues %}
+  <div class="flash err"><strong>These checks failed, so nothing was saved yet:</strong>
+    <ul class="issues">{% for i in issues %}<li class="fail">{{ i.code }}: {{ i.message }}</li>{% endfor %}</ul>
+    Fix the typo and try again.</div>
+  {% endif %}
+  <form class="manual" method="post" action="/groups/{{ v.id }}/bills#add-bill">
+    <input type="hidden" name="rows" value="{{ bill_rows | length }}">
+    <div class="fields">
+      <label>Store <input id="b-store" name="store" value="{{ bill.store or '' }}" maxlength="80" required></label>
+      <label>Date <input id="b-day" type="date" name="day" value="{{ bill.day or '' }}" required></label>
+      <label>Paid by <select id="b-payer" name="payer_id">{% for p, n in v.members.items() %}<option value="{{ p }}"{% if bill.payer_id == p | string %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Line as printed</th><th>Kind</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+      {% for row in bill_rows %}
+        <tr>
+          <td><input id="bd{{ loop.index0 }}" name="d_{{ loop.index0 }}" value="{{ row.description or '' }}" maxlength="80" aria-label="Line {{ loop.index }}"></td>
+          <td><select id="bk{{ loop.index0 }}" name="k_{{ loop.index0 }}" aria-label="Kind {{ loop.index }}">{% for k in kinds %}<option{% if k == row.kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></td>
+          <td class="num"><input id="ba{{ loop.index0 }}" name="a_{{ loop.index0 }}" value="{{ row.amount or '' }}" size="8" inputmode="decimal" aria-label="Amount {{ loop.index }}"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if bill_rows | length < 60 %}<p><button class="quiet" type="submit" name="action" value="more" formnovalidate>Add 5 more rows</button></p>{% endif %}
+    <div class="fields">
+      <label>Subtotal <input id="b-sub" name="subtotal" value="{{ bill.subtotal or '' }}" size="8" inputmode="decimal" placeholder="if printed"></label>
+      <label>Tax <input id="b-tax1" name="tax1" value="{{ bill.tax1 or '' }}" size="8" inputmode="decimal"></label>
+      <label>Second tax <input id="b-tax2" name="tax2" value="{{ bill.tax2 or '' }}" size="8" inputmode="decimal"></label>
+      <label>Total <input id="b-total" name="total" value="{{ bill.total or '' }}" size="8" inputmode="decimal" required></label>
+    </div>
+    <button type="submit" name="action" value="save">Check and add bill</button>
+  </form>
+</details>
+{% endif %}
+</section>
 {% endif %}
 {% endblock %}

@@ -52,7 +52,8 @@ def test_create_group_add_people_receipt_split_and_settle(local, root):
     for name in ("Alex", "Sam", "Jordan"):
         assert f"Added {name}" in local.post(f"/groups/{gid}/members", data={"name": name}).text
     page = local.get(f"/groups/{gid}").text
-    assert "#2" not in page                                        # the flagged receipt isn't offered
+    assert "needs review first" in page                            # the flagged receipt is listed, not offered
+    assert 'name="receipt_id" value="2"' not in page and 'name="receipt_id" value="1"' in page
     alex, sam, jordan = (re.search(rf'value="(\d+)">{n}<', page).group(1) for n in ("Alex", "Sam", "Jordan"))
     r = local.post(f"/groups/{gid}/receipts", data={"receipt_id": "1", "payer_id": alex})
     assert "Now say who shares each line" in r.text and r.text.count("not assigned") == 3
@@ -159,3 +160,85 @@ def test_committed_demo_has_a_complete_example_group(tmp_path):
     for gr in v.receipts:
         assert sum(gr.result.shares.values()) == gr.receipt["total_cents"]
     assert sum(v.balances.values()) == 0 and 0 < len(v.payments) <= 2
+
+
+def _group_with_people(root):
+    conn = db.connect(root / "data" / "pricelens.db")
+    gid = create_group(conn, "Dinner", "USD")
+    a, b = add_member(conn, gid, "Alex"), add_member(conn, gid, "Sam")
+    conn.close()
+    return gid, a, b
+
+
+BILL = {"rows": "3", "store": "Noodle Bar", "day": "2026-11-29", "d_0": "Ramen", "k_0": "item", "a_0": "14.00",
+        "d_1": "Dumplings", "k_1": "item", "a_1": "8.50", "d_2": "", "k_2": "item", "a_2": "",
+        "subtotal": "22.50", "tax1": "1.80", "tax2": "", "total": "24.30", "action": "save"}
+
+
+def test_bill_typed_into_a_group_is_checked_saved_and_added(local, root):
+    gid, a, b = _group_with_people(root)
+    assert "Type in a bill" in local.get(f"/groups/{gid}").text
+    r = local.post(f"/groups/{gid}/bills", data=BILL | {"payer_id": str(b)})
+    assert "Bill checked, saved and added" in r.text and "Noodle Bar" in r.text and "Paid by <strong>Sam" in r.text
+    conn = db.connect(root / "data" / "pricelens.db")
+    row = conn.execute("SELECT status, currency, model FROM receipts WHERE store_name_raw = 'Noodle Bar'").fetchone()
+    assert tuple(row) == ("verified", "USD", "manual")
+
+
+def test_bill_with_a_typo_is_not_saved_and_the_form_keeps_its_values(local, root):
+    gid, a, b = _group_with_people(root)
+    r = local.post(f"/groups/{gid}/bills", data=BILL | {"a_1": "5.80", "payer_id": str(a)})
+    assert "nothing was saved yet" in r.text and "V1" in r.text and 'value="5.80"' in r.text and " open>" in r.text
+    conn = db.connect(root / "data" / "pricelens.db")
+    assert conn.execute("SELECT COUNT(*) FROM receipts WHERE store_name_raw = 'Noodle Bar'").fetchone()[0] == 0
+
+
+def test_bill_payer_must_be_in_the_group_and_nothing_is_saved_otherwise(local, root):
+    gid, a, b = _group_with_people(root)
+    r = local.post(f"/groups/{gid}/bills", data=BILL | {"payer_id": "999"})
+    assert "Choose who paid" in r.text
+    conn = db.connect(root / "data" / "pricelens.db")
+    assert conn.execute("SELECT COUNT(*) FROM receipts WHERE store_name_raw = 'Noodle Bar'").fetchone()[0] == 0
+
+
+def test_bill_more_rows_keeps_values(local, root):
+    gid, a, b = _group_with_people(root)
+    r = local.post(f"/groups/{gid}/bills", data=BILL | {"action": "more", "payer_id": str(b)})
+    assert r.text.count('name="d_') == 8 and 'value="Ramen"' in r.text
+
+
+def test_demo_has_no_bill_form_or_route(root):
+    gid, a, b = _group_with_people(root)
+    shutil.copy(root / "data" / "pricelens.db", root / "data" / "demo.db")
+    demo = TestClient(create_app("demo", root=root))
+    assert "Type in a bill" not in demo.get(f"/groups/{gid}").text
+    assert demo.post(f"/groups/{gid}/bills", data=BILL | {"payer_id": str(a)}).status_code in (404, 405)
+
+
+def test_saved_receipts_are_listed_with_why_some_cant_be_added(local):
+    r = local.post("/groups", data={"name": "Trip", "currency": "CAD"})
+    gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
+    assert "Choose a saved receipt" not in local.get(f"/groups/{gid}").text   # people come first
+    page = local.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
+    assert "Choose a saved receipt" in page
+    assert "in USD, this group is CAD" in page and "needs review first" in page
+    assert 'name="receipt_id"' not in page                                    # nothing addable here
+
+
+def test_saved_receipt_list_says_already_added(local):
+    r = local.post("/groups", data={"name": "Trip", "currency": "USD"})
+    gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
+    page = local.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
+    alex = re.search(r'value="(\d+)">Alex<', page).group(1)
+    local.post(f"/groups/{gid}/receipts", data={"receipt_id": "1", "payer_id": alex})
+    page = local.get(f"/groups/{gid}").text
+    assert "already in this group" in page and 'name="receipt_id" value="1"' not in page
+
+
+def test_no_saved_receipts_points_to_the_ways_to_add_one(tmp_path):
+    db.connect(tmp_path / "data" / "pricelens.db").close()
+    client = TestClient(create_app("local", root=tmp_path))
+    r = client.post("/groups", data={"name": "Trip", "currency": "USD"})
+    gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
+    page = client.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
+    assert "No saved receipts yet" in page and 'href="/receipts/new"' in page

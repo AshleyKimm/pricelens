@@ -159,19 +159,26 @@ def test_rate_limiter_spaces_requests_evenly():
 
 
 def test_rate_limiter_across_threads_never_bursts():
-    lock, times = threading.Lock(), []
-    import time
-    lim = RateLimiter(rpm=600)  # real clock, 0.1 s apart
+    """Six threads at once each reserve their own slot, 0.1 s apart: no two requests share one.
+
+    Checked through the waits each thread reserved, with a frozen clock. An earlier version measured real
+    wake-up times, which depend on OS scheduling: on a busy machine one thread woke late and the gap to the
+    next looked too small, so the test failed now and then although the limiter was right."""
+    lock, waits = threading.Lock(), []
+
+    def sleep(seconds):
+        with lock:
+            waits.append(seconds)
+    lim = RateLimiter(rpm=600, clock=lambda: 100.0, sleep=sleep)
+    start = threading.Barrier(6)
 
     def go():
+        start.wait()              # all six call acquire() at the same moment
         lim.acquire()
-        with lock:
-            times.append(time.monotonic())
     threads = [threading.Thread(target=go) for _ in range(6)]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    times.sort()
-    assert all(b - a >= 0.09 for a, b in zip(times, times[1:]))
+    assert sorted([0.0] + waits) == pytest.approx([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])   # first one goes at once
 
 
 # --- circuit breaker --------------------------------------------------------------------------

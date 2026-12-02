@@ -15,6 +15,7 @@ from ..money import format_amount, parse_amount
 from ..split import LineSplit, SplitError, line_amounts
 
 MANUAL_ROWS = 10
+BILL_ROWS = 5          # the "Add a bill" form inside a group starts smaller
 
 
 async def read_form(request: Request, max_fields: int = 500) -> dict[str, list[str]]:
@@ -53,6 +54,23 @@ def describe(split: LineSplit | None, members: dict[int, str], currency: str) ->
     if split.mode == "percent":
         return " · ".join(f"{name(p)} {Decimal(v) / 100:g}%" for p, v in split.parts)
     return " · ".join(f"{name(p)} {format_amount(v, currency)}" for p, v in split.parts)
+
+
+def receipt_fields(form, default_rows: int) -> tuple[dict, list[dict]]:
+    """The typed-in receipt fields shared by /receipts/new and a group's "Add a bill" form."""
+    n = min(_int(_one(form, "rows", str(default_rows))), manual.MAX_LINES)
+    rows = [{"description": _one(form, f"d_{i}"), "amount": _one(form, f"a_{i}"),
+             "kind": _one(form, f"k_{i}", "item")} for i in range(n)]
+    f = {k: _one(form, k) for k in ("store", "day", "currency", "subtotal", "tax1", "tax2", "total", "payer_id")}
+    if _one(form, "action") == "more":
+        rows += [{"kind": "item"}] * min(5, manual.MAX_LINES - n)
+    return f, rows
+
+
+def build_receipt(f: dict, rows: list[dict], currency: str):
+    return manual.build(f["store"], f["day"], currency,
+                        [manual.ManualLine(r["description"], r["amount"], r["kind"]) for r in rows],
+                        f["subtotal"], [f["tax1"], f["tax2"]], f["total"])
 
 
 def split_from_form(form, members: dict[int, str], currency: str) -> LineSplit:
@@ -133,18 +151,24 @@ def register(app, *, conn, page, writable: bool) -> None:
         finally:
             c.close()
 
-    @app.get("/groups/{gid}", response_class=HTMLResponse)
-    def group_page(request: Request, gid: int, msg: str = "", err: str = ""):
+    def render_group(request: Request, gid: int, **extra):
         c = conn()
         try:
             try:
                 v = groups.group_view(c, gid)
             except SplitError:
                 raise HTTPException(404, "no such group")
-            addable = groups.addable_receipts(c, gid) if writable else []
+            choices = groups.receipt_choices(c, gid) if writable else []
         finally:
             c.close()
-        return page(request, "group.html", v=v, people=person_rows(v), addable=addable, msg=msg, err=err)
+        extra.setdefault("bill", {"day": date.today().isoformat()})
+        extra.setdefault("bill_rows", [{"kind": "item"}] * BILL_ROWS)
+        return page(request, "group.html", v=v, people=person_rows(v), choices=choices, kinds=manual.KINDS,
+                    **{"msg": "", "err": "", "issues": [], "bill_open": False} | extra)
+
+    @app.get("/groups/{gid}", response_class=HTMLResponse)
+    def group_page(request: Request, gid: int, msg: str = "", err: str = ""):
+        return render_group(request, gid, msg=msg, err=err)
 
     @app.get("/groups/{gid}/receipts/{rid}", response_class=HTMLResponse)
     def group_receipt(request: Request, gid: int, rid: int, msg: str = "", err: str = ""):
@@ -202,6 +226,37 @@ def register(app, *, conn, page, writable: bool) -> None:
             c.close()
         return back(f"/groups/{gid}/receipts/{rid}", msg="Receipt added. Now say who shares each line.")
 
+    @app.post("/groups/{gid}/bills", response_class=HTMLResponse)
+    async def bill_add(request: Request, gid: int):
+        """Type a bill straight into a group: checked like any receipt, saved only if it passes, then added
+        to the group with its payer in the same step."""
+        form = await read_form(request, 20 + 3 * manual.MAX_LINES)
+        f, rows = receipt_fields(form, BILL_ROWS)
+        again = dict(bill=f, bill_rows=rows, bill_open=True)
+        if _one(form, "action") == "more":
+            return render_group(request, gid, **again)
+        c = conn()
+        try:
+            try:
+                v = groups.group_view(c, gid)
+            except SplitError:
+                raise HTTPException(404, "no such group")
+            payer = _int(f["payer_id"] or "0")
+            if payer not in v.members:              # checked before saving, so a bad payer leaves nothing behind
+                return render_group(request, gid, err="Choose who paid.", **again)
+            try:
+                out = manual.add(c, build_receipt(f, rows, v.currency))
+            except DuplicateReceiptError as e:
+                return render_group(request, gid, **again, err=f"This exact bill is already saved as receipt "
+                                    f"#{e.receipt_id}. Add it from the list instead.")
+            if out.receipt_id is None:
+                return render_group(request, gid, **again, issues=[i for i in out.result.issues if i.blocking])
+            groups.add_receipt(c, gid, out.receipt_id, payer)
+        finally:
+            c.close()
+        return back(f"/groups/{gid}/receipts/{out.receipt_id}",
+                    msg="Bill checked, saved and added. Now say who shares each line.")
+
     @app.post("/groups/{gid}/receipts/{rid}/remove")
     async def receipt_remove(request: Request, gid: int, rid: int):
         c = conn()
@@ -237,16 +292,10 @@ def register(app, *, conn, page, writable: bool) -> None:
     @app.post("/receipts/new", response_class=HTMLResponse)
     async def manual_submit(request: Request):
         form = await read_form(request, 20 + 3 * manual.MAX_LINES)
-        n = min(_int(_one(form, "rows", str(MANUAL_ROWS))), manual.MAX_LINES)
-        rows = [{"description": _one(form, f"d_{i}"), "amount": _one(form, f"a_{i}"),
-                 "kind": _one(form, f"k_{i}", "item")} for i in range(n)]
-        f = {k: _one(form, k) for k in ("store", "day", "currency", "subtotal", "tax1", "tax2", "total")}
+        f, rows = receipt_fields(form, MANUAL_ROWS)
         if _one(form, "action") == "more":
-            rows += [{"kind": "item"}] * min(5, manual.MAX_LINES - n)
             return page(request, "manual.html", f=f, rows=rows, issues=[], kinds=manual.KINDS)
-        ext = manual.build(f["store"], f["day"], f["currency"] or "USD",
-                           [manual.ManualLine(r["description"], r["amount"], r["kind"]) for r in rows],
-                           f["subtotal"], [f["tax1"], f["tax2"]], f["total"])
+        ext = build_receipt(f, rows, f["currency"] or "USD")
         c = conn()
         try:
             out = manual.add(c, ext, save_if_flagged=bool(_one(form, "keep")))
