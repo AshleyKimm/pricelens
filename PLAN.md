@@ -502,6 +502,71 @@ sharing a group with other devices (that needs accounts, which this project does
 **Build order:** `split.py` and its tests → migration and storage → manual entry → group pages → settle page → demo
 group → README section. Each step is tested before the next, on a `layer-5` branch with a pull request.
 
+### Layer 6: accounts, profiles and e-transfer (added and approved 2026-12-02)
+
+Decided 2026-12-02: real accounts live in the app you run; the public demo (GitHub Pages) shows the same features with
+pre-made **fake** users, read-only, so no real person's data is ever online. One tiny same-origin script for Copy
+buttons. One new dependency, `python-multipart`, for profile-picture uploads.
+
+**L6-1. Who can reach the app.** Today local mode listens on 127.0.0.1 only, because it can write and has no login.
+Accounts only matter if other people can reach it, which without hosting means your home network. Proposal: login is
+required in local mode, and `serve --lan` may then listen on the home network. Plain HTTP on a home network means
+passwords cross it unencrypted, so `--lan` prints that warning (an HTTPS certificate is a later option).
+*Decided 2026-12-02: home network with login.*
+
+**L6-2. Data (migration 006).**
+- `users(id, username UNIQUE NOCASE, display_name, password_hash, etransfer, avatar_sha256, bio, created_at)`.
+  `etransfer` is the email or phone people send Interac e-Transfers to (validated as one of the two).
+- `sessions(token_sha256 PK, user_id, created_at, expires_at)`: the cookie holds a random 32-byte token; the database
+  holds only its hash, so a copied database can't be used to log in. 30-day expiry; logout deletes the row.
+- `follows(follower_id, followee_id, created_at, PK(both), CHECK(follower_id <> followee_id))`.
+- `people.user_id` (nullable, unique): links a split-bill person to an account. Unlinked people still work
+  (a roommate without an account).
+- `receipts.owner_id` (nullable for existing rows, which are assigned to the first account created).
+
+**L6-3. Passwords and sessions, standard library only.** `hashlib.scrypt` (n=2^14, r=8, p=1, 16-byte salt), compared
+with `hmac.compare_digest`. Session cookie `HttpOnly; SameSite=Lax` (+ `Secure` over HTTPS). Login rate limit per
+username (5 tries, then a growing wait) reusing the Layer 4 limiter. Every POST still passes the Origin check.
+
+**L6-4. Who sees what.** Decided 2026-12-02: a receipt is visible to its owner and to members
+of a group it's in. Product price pages pool prices from everyone (store, date, price, never who bought it), because
+pooled prices are the point of the app. Groups are visible to their members only. Profiles (name, picture, bio,
+follower counts) are visible to logged-in users; the e-transfer address only to people you share a group with.
+
+**L6-5. Profiles and following.** `/u/{username}`: picture, display name, bio, followers / following counts and lists,
+Follow / Unfollow. `/settings`: edit profile, e-transfer, picture, password. Following is one-way, like Instagram;
+it's used to suggest people when adding group members.
+
+**L6-6. Profile pictures.** Upload via `python-multipart`; max 5 MB; opened with Pillow (already a dependency), which
+refuses anything that isn't a real image; centre-cropped to 256×256 and re-saved as JPEG. Re-saving drops all
+metadata, including GPS location. Stored by hash in `data/avatars/`, served from that folder only (like receipt images).
+Without a picture: initials on a colour, as now.
+
+**L6-7. Split bills with accounts.** Adding a group member: pick from people you follow (or type a name for someone
+without an account). The group creator is added as themselves. Settle up shows, for each payment where the payee has
+an e-transfer address and you're the payer: "Send $22.24 to sam@example.com" with **Copy** buttons for the address
+and the amount.
+
+**L6-8. Copy button.** `static/copy.js` (a few lines, same origin): `navigator.clipboard.writeText`, then "Copied ✓".
+CSP gains only `script-src 'self'`; still no inline scripts and no third-party code. Without JavaScript the value is
+plain text you can select.
+
+**L6-9. Demo.** `demo build` adds 4 fake users (Alex, Sam, Jordan, Riley) with generated avatar images, follows
+between them, fake `@example.com` e-transfer addresses, and links them to the demo group. The static export gains
+`/u/...` profile pages; login and settings pages don't exist in the demo, and the Copy buttons work there too.
+
+**L6-10. Tests.** Passwords (hash format, wrong password, timing-safe compare), sessions (expiry, logout, hashed token,
+cookie flags), login rate limit, access rules (another user's receipt → 404, e-transfer hidden from strangers),
+follows (no self-follow, idempotent), avatar upload (non-image refused, oversized refused, EXIF/GPS stripped, size
+256×256), copy button markup, demo/static has no login or settings routes, existing Layer 1–5 tests unchanged.
+
+**Not in this layer:** public sign-up on the internet, password reset by email (no email server), activity feeds,
+direct messages, real payment integration.
+
+**Build order:** migration + auth (passwords, sessions, login/logout/register) → access rules on existing pages →
+profiles + follows → avatars → groups linked to users + e-transfer Copy → fake demo users + static pages → README.
+On a `layer-6` branch with a pull request; each step tested before the next.
+
 ### 4a. Pre-computed public demo (approved)
 
 Anyone can use the demo without logging in, with **no live AI calls and no uploads**:
