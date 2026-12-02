@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Compare prices</h1>
-<form class="search" action="/" method="get" role="search">
+{% if static %}<p class="muted">Every product on a verified receipt, with the lowest current price. Open one for its price history.</p>
+{% else %}<form class="search" action="/" method="get" role="search">
   <label for="q" class="sr-only">Product</label>
   <input id="q" name="q" value="{{ q }}" placeholder="Search a product, e.g. milk, bananas, coffee" autofocus>
   <button type="submit">Search</button>
-</form>
+</form>{% endif %}
 {% if q %}<p class="muted">Results for “{{ q }}” · verified receipts only</p>{% endif %}
 {% if rows %}
 <div class="table-wrap">

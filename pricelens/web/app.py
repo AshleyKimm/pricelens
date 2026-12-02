@@ -56,9 +56,13 @@ def connect_readonly(path: Path) -> sqlite3.Connection:
 
 
 def create_app(mode: str = "local", db_path: Path | None = None, root: Path | None = None,
-               embed_origins: list[str] | None = None) -> FastAPI:
+               embed_origins: list[str] | None = None, static: bool = False) -> FastAPI:
+    """static=True renders pages for the static export (static_site.py): no search box or theme switch, which
+    need a live server. Only for the read-only demo."""
     if mode not in ("local", "demo"):
         raise ValueError("mode must be 'local' or 'demo'")
+    if static and mode != "demo":
+        raise ValueError("only the read-only demo can be exported as a static site")
     if embed_origins is None:
         embed_origins = frame_ancestors(os.environ.get("PRICELENS_FRAME_ANCESTORS"))
     if mode == "local":
@@ -77,7 +81,8 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     templates.env.filters["cat"] = category_label
     # ?v=<hash of the stylesheet>: a changed style.css gets a new URL, so browsers never show a stale cached copy.
     css_version = hashlib.sha256((HERE / "static" / "style.css").read_bytes()).hexdigest()[:10]
-    templates.env.globals.update(mode=mode, writable=writable, categories=list(CATEGORIES), css_version=css_version)
+    templates.env.globals.update(mode=mode, writable=writable, categories=list(CATEGORIES), css_version=css_version,
+                                 static=static)
 
     def conn():
         if writable:

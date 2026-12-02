@@ -1,0 +1,60 @@
+name: demo site
+
+# Every merge to main rebuilds the public demo from the current code and publishes it to GitHub Pages,
+# so the demo always matches the code. One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # "Run workflow" button, to republish by hand
+
+permissions:
+  contents: read
+
+concurrency:           # a newer merge replaces a publish still in progress
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install Tesseract (the test suite covers local redaction)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+
+      # A failing test stops here, so a broken build never replaces the published demo.
+      - name: Run tests
+        run: python -m pytest -q
+
+      # Fake data only, from committed files: no API key, 0 model calls.
+      - name: Build the demo database and render it as static pages
+        run: |
+          python -m pricelens demo build
+          python -m pricelens demo static --out _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # publish to GitHub Pages
+      id-token: write   # prove the publish comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
