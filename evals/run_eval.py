@@ -318,6 +318,12 @@ def eval_cord() -> dict:
         caught["wrong_and_flagged"] += wrong and flagged
         caught["false_alarm"] = caught.get("false_alarm", 0) + (flagged and not wrong)
         caught["missing_field"] = caught.get("missing_field", 0) + ("V6" in codes)
+        # Any check at all, except the ones CORD can't support: currency (V9), dates (V5) and the missing store
+        # name (cropped headers). E.g. a total the model left blank or copied unreadably is caught by V6.
+        other = {i.code for i in res.issues if i.blocking and i.code not in ("V9", "V5")
+                 and i.message != "store name missing"}
+        caught["wrong_and_any"] = caught.get("wrong_and_any", 0) + (wrong and bool(other))
+        caught["any_false_alarm"] = caught.get("any_false_alarm", 0) + (bool(other) and not wrong)
     return {"tally": t, "caught": caught}
 
 
@@ -397,6 +403,10 @@ def report() -> str:
                      f"but read correctly): {c.get('false_alarm', 0)}/{c['scored']}. Separately, "
                      f"{c.get('missing_field', 0)}/{c['scored']} were flagged for a missing field (V6), usually the store "
                      f"name: CORD photos often crop the header, so the model correctly returned none."
+                     f"\n\n**Counting every check** (except currency, dates and the missing store name, which CORD "
+                     f"can't support): {c.get('wrong_and_any', 0)} of the {c['wrong']} receipts with an error were sent "
+                     f"to review, e.g. a total left blank or copied unreadably. False alarms: "
+                     f"{c.get('any_false_alarm', 0)}/{c['scored']}."
                      "\n\n### CORD failures\n\n" + failures(cord["tally"]))
     text = "\n\n".join(parts) + "\n"
     (ROOT / "evals" / "RESULTS.md").write_text(text, encoding="utf-8")

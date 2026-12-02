@@ -1,0 +1,73 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": "Kopi Legit",
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": "154.000",
+  "tax_lines": [
+   "16.170"
+  ],
+  "total": "177.870",
+  "legibility": "good",
+  "lines": [
+   {
+    "raw_text": "2 Mineral Water 18.000",
+    "description": "Mineral Water",
+    "kind": "item",
+    "section": "items",
+    "quantity": 2,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "18.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 Teh Tawar Dingin 11.000",
+    "description": "Teh Tawar Dingin",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "11.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "2 Soto Betawi 116.000",
+    "description": "Soto Betawi",
+    "kind": "item",
+    "section": "items",
+    "quantity": 2,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "116.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "1 NASI PUTIH 9.000",
+    "description": "NASI PUTIH",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "9.000",
+    "applies_to_line": null
+   },
+   {
+    "raw_text": "Servi Charge 5/ 7.700",
+    "description": "Servi Charge 5/",
+    "kind": "fee",
+    "section": "after_subtotal",
+    "quantity": null,
+    "unit": null,
+    "unit_price": null,
+    "line_total": "7.700",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

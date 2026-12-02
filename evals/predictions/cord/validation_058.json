@@ -1,0 +1,27 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "VND",
+  "subtotal": "25.000",
+  "tax_lines": [],
+  "total": "25.000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "1 Viet Milk Coffee +Hot +M 25.000",
+    "description": "Viet Milk Coffee +Hot +M",
+    "kind": "item",
+    "section": "items",
+    "quantity": 1,
+    "unit": "each",
+    "unit_price": null,
+    "line_total": "25.000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}

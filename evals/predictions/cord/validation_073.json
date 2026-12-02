@@ -1,0 +1,27 @@
+{
+ "model": "gemini-3.6-flash",
+ "prompt_version": "extract-v2",
+ "output": {
+  "store_name": null,
+  "date_raw": null,
+  "date_iso": null,
+  "currency": "IDR",
+  "subtotal": null,
+  "tax_lines": [],
+  "total": ".20,000",
+  "legibility": "partial",
+  "lines": [
+   {
+    "raw_text": "ICED TT .20,000",
+    "description": "ICED TT",
+    "kind": "item",
+    "section": "items",
+    "quantity": null,
+    "unit": null,
+    "unit_price": null,
+    "line_total": ".20,000",
+    "applies_to_line": null
+   }
+  ]
+ }
+}
