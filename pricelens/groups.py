@@ -143,6 +143,27 @@ def addable_receipts(conn, group_id: int):
            ORDER BY r.purchase_date DESC, r.id DESC""", (g["currency"], group_id)).fetchall()
 
 
+def receipt_choices(conn, group_id: int) -> list[dict]:
+    """Every saved receipt, newest first, each with `reason` = None if it can be added to this group, or a
+    short reason why not. Showing the ones that can't be added (and why) beats hiding them: otherwise a
+    receipt that needs review just seems to be missing."""
+    g = _group(conn, group_id)
+    in_group = {r[0] for r in conn.execute("SELECT receipt_id FROM group_receipts WHERE group_id = ?", (group_id,))}
+    out = []
+    for r in conn.execute("""SELECT id, store_name_raw, purchase_date, total_cents, currency, status FROM receipts
+                             ORDER BY purchase_date DESC, id DESC"""):
+        if r["id"] in in_group:
+            reason = "already in this group"
+        elif r["status"] != "verified":
+            reason = "needs review first"
+        elif r["currency"] != g["currency"]:
+            reason = f"in {r['currency']}, this group is {g['currency']}"
+        else:
+            reason = None
+        out.append(dict(r) | {"reason": reason})
+    return out
+
+
 def group_view(conn, group_id: int) -> GroupView:
     g = _group(conn, group_id)
     members = {r["id"]: r["name"] for r in conn.execute(

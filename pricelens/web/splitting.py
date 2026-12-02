@@ -158,12 +158,12 @@ def register(app, *, conn, page, writable: bool) -> None:
                 v = groups.group_view(c, gid)
             except SplitError:
                 raise HTTPException(404, "no such group")
-            addable = groups.addable_receipts(c, gid) if writable else []
+            choices = groups.receipt_choices(c, gid) if writable else []
         finally:
             c.close()
         extra.setdefault("bill", {"day": date.today().isoformat()})
         extra.setdefault("bill_rows", [{"kind": "item"}] * BILL_ROWS)
-        return page(request, "group.html", v=v, people=person_rows(v), addable=addable, kinds=manual.KINDS,
+        return page(request, "group.html", v=v, people=person_rows(v), choices=choices, kinds=manual.KINDS,
                     **{"msg": "", "err": "", "issues": [], "bill_open": False} | extra)
 
     @app.get("/groups/{gid}", response_class=HTMLResponse)

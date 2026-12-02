@@ -52,7 +52,8 @@ def test_create_group_add_people_receipt_split_and_settle(local, root):
     for name in ("Alex", "Sam", "Jordan"):
         assert f"Added {name}" in local.post(f"/groups/{gid}/members", data={"name": name}).text
     page = local.get(f"/groups/{gid}").text
-    assert "#2" not in page                                        # the flagged receipt isn't offered
+    assert "needs review first" in page                            # the flagged receipt is listed, not offered
+    assert 'name="receipt_id" value="2"' not in page and 'name="receipt_id" value="1"' in page
     alex, sam, jordan = (re.search(rf'value="(\d+)">{n}<', page).group(1) for n in ("Alex", "Sam", "Jordan"))
     r = local.post(f"/groups/{gid}/receipts", data={"receipt_id": "1", "payer_id": alex})
     assert "Now say who shares each line" in r.text and r.text.count("not assigned") == 3
@@ -212,3 +213,32 @@ def test_demo_has_no_bill_form_or_route(root):
     demo = TestClient(create_app("demo", root=root))
     assert "Type in a bill" not in demo.get(f"/groups/{gid}").text
     assert demo.post(f"/groups/{gid}/bills", data=BILL | {"payer_id": str(a)}).status_code in (404, 405)
+
+
+def test_saved_receipts_are_listed_with_why_some_cant_be_added(local):
+    r = local.post("/groups", data={"name": "Trip", "currency": "CAD"})
+    gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
+    assert "Choose a saved receipt" not in local.get(f"/groups/{gid}").text   # people come first
+    page = local.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
+    assert "Choose a saved receipt" in page
+    assert "in USD, this group is CAD" in page and "needs review first" in page
+    assert 'name="receipt_id"' not in page                                    # nothing addable here
+
+
+def test_saved_receipt_list_says_already_added(local):
+    r = local.post("/groups", data={"name": "Trip", "currency": "USD"})
+    gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
+    page = local.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
+    alex = re.search(r'value="(\d+)">Alex<', page).group(1)
+    local.post(f"/groups/{gid}/receipts", data={"receipt_id": "1", "payer_id": alex})
+    page = local.get(f"/groups/{gid}").text
+    assert "already in this group" in page and 'name="receipt_id" value="1"' not in page
+
+
+def test_no_saved_receipts_points_to_the_ways_to_add_one(tmp_path):
+    db.connect(tmp_path / "data" / "pricelens.db").close()
+    client = TestClient(create_app("local", root=tmp_path))
+    r = client.post("/groups", data={"name": "Trip", "currency": "USD"})
+    gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
+    page = client.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
+    assert "No saved receipts yet" in page and 'href="/receipts/new"' in page
