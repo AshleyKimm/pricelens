@@ -6,6 +6,7 @@ Modes (PRICELENS_MODE):
 """
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -52,7 +53,9 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     templates.env.filters["money"] = lambda v, cur="USD": format_amount(v, cur)
     templates.env.filters["urlq"] = lambda v: quote(str(v), safe="")
     templates.env.filters["cat"] = category_label
-    templates.env.globals.update(mode=mode, writable=writable, categories=list(CATEGORIES))
+    # ?v=<hash of the stylesheet>: a changed style.css gets a new URL, so browsers never show a stale cached copy.
+    css_version = hashlib.sha256((HERE / "static" / "style.css").read_bytes()).hexdigest()[:10]
+    templates.env.globals.update(mode=mode, writable=writable, categories=list(CATEGORIES), css_version=css_version)
 
     def conn():
         if writable:
