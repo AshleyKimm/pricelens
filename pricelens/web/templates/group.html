@@ -6,13 +6,14 @@
 {% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
 {% if err %}<p class="flash err">{{ err }}</p>{% endif %}
 
+<section class="card">
 <h2>Settle up</h2>
 {% if not v.receipts %}<p class="empty">Add a receipt to start.</p>
 {% else %}
   {% if not v.complete %}<p class="flash err">Some receipts aren't fully assigned yet. They're left out of the totals below until every line has someone.</p>{% endif %}
   {% if v.payments %}
   <ul class="payments">
-    {% for p in v.payments %}<li><strong>{{ v.members[p.from_person] }}</strong> pays <strong>{{ v.members[p.to_person] }}</strong> {{ p.cents | money(v.currency) }}</li>{% endfor %}
+    {% for p in v.payments %}<li><strong>{{ v.members[p.from_person] }}</strong> pays <strong>{{ v.members[p.to_person] }}</strong> <span class="amt">{{ p.cents | money(v.currency) }}</span></li>{% endfor %}
   </ul>
   <p class="muted small">{{ v.payments | length }} payment{{ "s" if v.payments | length != 1 }}. Settling up never takes more payments than one fewer than the number of people with a balance.</p>
   {% elif v.balances %}<p>Everyone is even. Nothing to pay.</p>{% endif %}
@@ -28,11 +29,14 @@
   </table>
   </div>
 {% endif %}
+</section>
 
+<section class="card">
 <h2>Receipts</h2>
+{% if not v.receipts %}<p class="muted">None yet. Add one below.</p>{% endif %}
 {% if v.receipts %}
 <div class="table-wrap">
-<table>
+<table class="choices">
   <thead><tr><th>Receipt</th><th>Paid by</th><th class="num">Total</th><th>Lines assigned</th>{% if writable %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for gr in v.receipts %}{% set r = gr.receipt %}
@@ -50,15 +54,22 @@
 </table>
 </div>
 {% endif %}
+</section>
 
+<section class="card">
 <h2>People</h2>
-<p>{% for p, n in v.members.items() %}{{ n }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">Nobody yet.</span>{% endfor %}</p>
+{% if v.members %}<ul class="chips">{% for p, n in v.members.items() %}<li class="chip"><span class="av" aria-hidden="true">{{ n[:1] | upper }}</span>{{ n }}</li>{% endfor %}</ul>
+{% else %}<p class="muted">Nobody yet.</p>{% endif %}
 {% if writable %}
 <form class="inline" method="post" action="/groups/{{ v.id }}/members">
-  <label>Name <input id="m-name" name="name" required maxlength="60"></label>
+  <label>Name <input id="m-name" name="name" required maxlength="60" placeholder="e.g. Alex"></label>
   <button type="submit">Add person</button>
 </form>
+{% endif %}
+</section>
 
+{% if writable %}
+<section class="card">
 <h2 id="add-bill">Add a bill</h2>
 {% if not v.members %}<p class="muted">Add people first, so you can say who paid.</p>
 {% else %}
@@ -130,7 +141,7 @@
     <button type="submit" name="action" value="save">Check and add bill</button>
   </form>
 </details>
-
 {% endif %}
+</section>
 {% endif %}
 {% endblock %}

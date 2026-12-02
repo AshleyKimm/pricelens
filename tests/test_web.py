@@ -292,3 +292,22 @@ def test_units_switch_rejects_unknown_system_and_works_in_demo(root):
     c = TestClient(create_app("demo", root=root))
     assert c.get("/units", params={"u": "furlongs"}).status_code == 400
     assert c.get("/units", params={"u": "metric"}, follow_redirects=False).status_code == 303
+
+
+def test_theme_switch_sets_data_theme_and_auto_follows_the_os(eggs):
+    assert "data-theme" not in eggs.get("/").text                               # auto: CSS follows the OS
+    r = eggs.get("/theme", params={"t": "light", "next": "/receipts"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/receipts"
+    assert "theme=light" in r.headers["set-cookie"] and "httponly" in r.headers["set-cookie"].lower()
+    eggs.cookies.set("theme", "light")
+    page = eggs.get("/").text
+    assert '<html lang="en" data-theme="light">' in page and 'aria-current="true" title="Light theme"' in page
+    eggs.cookies.clear()
+    eggs.cookies.set("theme", "<script>")                                       # a forged cookie is ignored
+    assert "data-theme" not in eggs.get("/").text
+
+
+def test_theme_switch_rejects_unknown_and_cannot_redirect_off_site(eggs):
+    assert eggs.get("/theme", params={"t": "neon"}).status_code == 400
+    r = eggs.get("/theme", params={"t": "dark", "next": "//evil.example"}, follow_redirects=False)
+    assert r.headers["location"] == "/"

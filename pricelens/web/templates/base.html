@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if theme in ("light", "dark") %} data-theme="{{ theme }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,18 +16,23 @@
 <header class="top">
   <div class="top-row">
     <a class="brand" href="/">PriceLens</a>
-    {% if mode == "demo" %}<span class="badge">Demo · fake data · read-only</span>{% endif %}
-    <div class="units" role="group" aria-label="Units">
-      {% for u in ["imperial", "metric"] %}{% if u == units %}<span class="seg on" aria-current="true">{{ u }}</span>{% else %}<a class="seg" href="/units?u={{ u }}&amp;next={{ here | urlq }}">{{ u }}</a>{% endif %}{% endfor %}
+    <nav class="tabs" aria-label="Sections">
+      {% for key, href, label in [("products", "/", "Products"), ("receipts", "/receipts", "Receipts"),
+                                  ("labels", "/labels", "Labels"), ("groups", "/groups", "Split bills")] %}
+      <a class="tab" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="top-tools">
+      <div class="seg-group" role="group" aria-label="Units">
+        {% for u in ["imperial", "metric"] %}{% if u == units %}<span class="seg on" aria-current="true">{{ u }}</span>{% else %}<a class="seg" href="/units?u={{ u }}&amp;next={{ here | urlq }}">{{ u }}</a>{% endif %}{% endfor %}
+      </div>
+      <div class="seg-group icons" role="group" aria-label="Theme">
+        {% for t, icon in [("auto", "◐"), ("light", "☀"), ("dark", "☾")] %}{% if t == theme %}<span class="seg on" aria-current="true" title="{{ t | capitalize }} theme"><span aria-hidden="true">{{ icon }}</span><span class="sr-only">{{ t }} theme</span></span>{% else %}<a class="seg" href="/theme?t={{ t }}&amp;next={{ here | urlq }}" title="{{ t | capitalize }} theme"><span aria-hidden="true">{{ icon }}</span><span class="sr-only">{{ t }} theme</span></a>{% endif %}{% endfor %}
+      </div>
+      {% if writable %}<a class="btn-new" href="/receipts/new"{% if section == "new" %} aria-current="page"{% endif %}>+ Type in a receipt</a>{% endif %}
     </div>
   </div>
-  <nav class="tabs" aria-label="Sections">
-    {% for key, href, label in [("products", "/", "Products"), ("receipts", "/receipts", "Receipts"),
-                                ("labels", "/labels", "Labels"), ("groups", "/groups", "Split bills")] %}
-    <a class="tab" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>
-    {% endfor %}
-    {% if writable %}<a class="tab tab-action" href="/receipts/new"{% if section == "new" %} aria-current="page"{% endif %}>+ Type in a receipt</a>{% endif %}
-  </nav>
+  {% if mode == "demo" %}<div class="demo-strip">Demo · fake data · read-only</div>{% endif %}
 </header>
 <main>
 {% block content %}{% endblock %}

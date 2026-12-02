@@ -26,6 +26,7 @@ from . import splitting, views
 HERE = Path(__file__).parent
 CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self'; "
        "base-uri 'none'; frame-ancestors 'none'")
+THEMES = ("auto", "light", "dark")
 
 
 def connect_readonly(path: Path) -> sqlite3.Connection:
@@ -69,6 +70,8 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     def page(request: Request, name: str, **ctx):
         units = units_of(request)
         ctx.setdefault("units", units)
+        theme = request.cookies.get("theme", "auto")
+        ctx.setdefault("theme", theme if theme in THEMES else "auto")
         ctx.setdefault("here", request.url.path + (f"?{request.url.query}" if request.url.query else ""))
         ctx.setdefault("price_text", lambda o: views.price_text(o, units))
         return templates.TemplateResponse(request, name, ctx)
@@ -78,11 +81,21 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
         """Display preference only (imperial/metric), stored in a cookie. Allowed in demo mode: it writes nothing."""
         if u not in SYSTEMS:
             raise HTTPException(400, "units must be imperial or metric")
+        return remember("units", u, next)
+
+    @app.get("/theme")
+    def set_theme(t: str, next: str = "/"):
+        """Light, dark, or auto (follow the OS). A display preference in a cookie, like units; no JS needed."""
+        if t not in THEMES:
+            raise HTTPException(400, "theme must be auto, light or dark")
+        return remember("theme", t, next)
+
+    def remember(cookie: str, value: str, next: str):
         # Only same-site paths: "/x" yes; "//evil.example" or "https://..." no (no open redirect).
         if not next.startswith("/") or next.startswith("//") or "\\" in next:
             next = "/"
         resp = RedirectResponse(next, status_code=303)
-        resp.set_cookie("units", u, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
+        resp.set_cookie(cookie, value, max_age=365 * 24 * 3600, samesite="lax", httponly=True)
         return resp
 
     @app.middleware("http")
