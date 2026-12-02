@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import line, receipt
+from helpers import signed_in, line, receipt
 
 from pricelens import db
 from pricelens.categorize import FakeCategorizer
@@ -48,7 +48,7 @@ def root(tmp_path):
 
 @pytest.fixture
 def local(root):
-    return TestClient(create_app("local", root=root))
+    return signed_in(TestClient(create_app("local", root=root)))
 
 
 @pytest.fixture
@@ -71,7 +71,9 @@ def test_search_escapes_input(local):
 
 def test_security_headers(local):
     h = local.get("/").headers
-    assert "script-src" not in h["content-security-policy"] and "default-src 'none'" in h["content-security-policy"]
+    csp = h["content-security-policy"]
+    # One script, the Copy button's, from this site only: no inline code, no eval, no other origins.
+    assert "script-src 'self';" in csp and "unsafe" not in csp and "default-src 'none'" in csp
     assert h["x-content-type-options"] == "nosniff"
 
 
@@ -211,7 +213,7 @@ def test_tie_has_no_cheapest_badge_and_variety_note_is_specific(root):
     conn = db.connect(root / "data" / "pricelens.db")
     _add(conn, [line("MILK 1GAL 3.29", "3.29", desc="MILK 1GAL")], "A MART", "11/11/2026")  # ties B MART
     conn.close()
-    t = TestClient(create_app("local", root=root)).get("/product", params={"name": "milk"}).text
+    t = signed_in(TestClient(create_app("local", root=root))).get("/product", params={"name": "milk"}).text
     assert "cheapest</span>" not in t
     assert "plain vs. whole" in t or "whole vs. plain" in t
 
@@ -220,7 +222,7 @@ def test_tied_lowest_price_lists_the_stores(root):
     conn = db.connect(root / "data" / "pricelens.db")
     _add(conn, [line("MILK 1GAL 3.29", "3.29", desc="MILK 1GAL")], "A MART", "11/11/2026")  # ties B MART's 3.29
     conn.close()
-    t = TestClient(create_app("local", root=root)).get("/", params={"q": "milk"}).text
+    t = signed_in(TestClient(create_app("local", root=root))).get("/", params={"q": "milk"}).text
     assert "<details class=\"stores\">" in t and "2 stores</span></summary>" in t
     block = t.split('<details class="stores">')[1].split("</details>")[0]
     assert "A MART" in block and "B MART" in block and "(whole)" in block
@@ -228,7 +230,7 @@ def test_tied_lowest_price_lists_the_stores(root):
 
 def test_single_cheapest_store_is_named_directly(local):
     t = local.get("/", params={"q": "milk"}).text
-    assert "<details" not in t and "B MART</span>" in t
+    assert '<details class="stores">' not in t and "B MART</span>" in t
 
 
 def test_same_number_different_unit_is_not_a_tie(root):
@@ -261,7 +263,7 @@ def eggs(tmp_path):
         "EGGS 30": ("eggs", "dairy_eggs", "high", "", 30, "count"),
         "SPAG 16OZ": ("spaghetti", "pantry", "high", "", 16, "oz")}))
     conn.close()
-    return TestClient(create_app("local", root=tmp_path))
+    return signed_in(TestClient(create_app("local", root=tmp_path)))
 
 
 def test_best_value_is_by_unit_price(eggs):
@@ -332,7 +334,7 @@ def test_demo_may_be_framed_by_the_listed_site_only(root, monkeypatch):
 
 def test_local_mode_is_never_framed_even_if_configured(root, monkeypatch):
     monkeypatch.setenv("PRICELENS_FRAME_ANCESTORS", "https://me.example")
-    c = TestClient(create_app("local", root=root))
+    c = signed_in(TestClient(create_app("local", root=root)))
     assert "frame-ancestors 'none'" in c.get("/").headers["content-security-policy"]
     assert "samesite=lax" in c.get("/units", params={"u": "metric"}, follow_redirects=False).headers["set-cookie"].lower()
 

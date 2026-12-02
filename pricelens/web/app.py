@@ -19,14 +19,14 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
-from .. import db
+from .. import accounts, db
 from ..categories import CATEGORIES, category_label
 from ..money import format_amount
 from ..units import DEFAULT_SYSTEM, SYSTEMS
-from . import splitting, views
+from . import people, splitting, views
 
 HERE = Path(__file__).parent
-CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self'; "
+CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; "
        "base-uri 'none'; frame-ancestors {frames}")
 THEMES = ("auto", "light", "dark")
 # A site allowed to show this app in an iframe: https, a host name, optional port. Nothing else, so the value can't
@@ -71,6 +71,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     root = (root or Path.cwd()).resolve()
     db_path = Path(db_path or root / "data" / ("demo.db" if mode == "demo" else "pricelens.db"))
     images_dir = (root / "demo" / "images") if mode == "demo" else (root / "data" / "redacted")
+    avatars_dir = root / "data" / ("demo_avatars" if mode == "demo" else "avatars")
     writable = mode == "local"
 
     app = FastAPI(title="PriceLens", docs_url=None, redoc_url=None, openapi_url=None)
@@ -81,7 +82,8 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     templates.env.filters["cat"] = category_label
     # ?v=<hash of the stylesheet>: a changed style.css gets a new URL, so browsers never show a stale cached copy.
     css_version = hashlib.sha256((HERE / "static" / "style.css").read_bytes()).hexdigest()[:10]
-    templates.env.globals.update(mode=mode, writable=writable, categories=list(CATEGORIES), css_version=css_version,
+    js_version = hashlib.sha256((HERE / "static" / "copy.js").read_bytes()).hexdigest()[:10]
+    templates.env.globals.update(mode=mode, writable=writable, categories=list(CATEGORIES), css_version=css_version, js_version=js_version,
                                  static=static)
 
     def conn():
@@ -100,7 +102,13 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
         ctx.setdefault("theme", theme if theme in THEMES else "auto")
         ctx.setdefault("here", request.url.path + (f"?{request.url.query}" if request.url.query else ""))
         ctx.setdefault("price_text", lambda o: views.price_text(o, units))
+        ctx.setdefault("me", getattr(request.state, "user", None))
         return templates.TemplateResponse(request, name, ctx)
+
+    def me_id(request: Request) -> int | None:
+        """The signed-in account in local mode; None in the demo (no accounts to check against)."""
+        u = getattr(request.state, "user", None)
+        return u["id"] if u is not None else None
 
     @app.get("/units")
     def set_units(u: str, next: str = "/"):
@@ -128,6 +136,28 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
                         samesite="none" if embedded else "lax", secure=embedded)
         return resp
 
+    # Local mode needs a login (Layer 6). Registered before security_headers, so that one wraps this one and its
+    # Origin check and headers apply to the login redirect too.
+    open_paths = ("/login", "/register", "/static/", "/units", "/theme")
+
+    @app.middleware("http")
+    async def require_login(request: Request, call_next):
+        request.state.user = None
+        if writable:
+            token = request.cookies.get(people.SESSION_COOKIE)
+            if token:
+                c = conn()
+                try:
+                    request.state.user = accounts.session_user(c, token)
+                finally:
+                    c.close()
+            path = request.url.path
+            if request.state.user is None and not path.startswith(open_paths):
+                here = path + (f"?{request.url.query}" if request.url.query else "")
+                return RedirectResponse(f"/login?next={quote(here, safe='')}" if request.method == "GET"
+                                        else "/login", status_code=303)
+        return await call_next(request)
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         if request.method == "POST":
@@ -144,7 +174,9 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
 
     # Expense splitter (Layer 5): read pages in both modes, write routes only when writable.
     # Registered before /receipts/{receipt_id}, so /receipts/new isn't taken for a receipt id.
-    splitting.register(app, conn=conn, page=page, writable=writable)
+    splitting.register(app, conn=conn, page=page, writable=writable, me_id=me_id)
+    people.register(app, conn=conn, page=page, writable=writable, avatars_dir=avatars_dir,
+                    throttle=accounts.LoginThrottle())
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request, q: str = ""):
@@ -169,7 +201,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     def receipt_list(request: Request):
         c = conn()
         try:
-            return page(request, "receipts.html", rows=views.receipts(c))
+            return page(request, "receipts.html", rows=views.receipts(c, me_id(request)))
         finally:
             c.close()
 
@@ -177,7 +209,8 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     def receipt_detail(request: Request, receipt_id: int):
         c = conn()
         try:
-            d = views.receipt(c, receipt_id)
+            uid = me_id(request)
+            d = views.receipt(c, receipt_id) if uid is None or db.can_view_receipt(c, receipt_id, uid) else None
         finally:
             c.close()
         if d is None:
@@ -185,11 +218,12 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
         return page(request, "receipt.html", **d)
 
     @app.get("/receipts/{receipt_id}/image")
-    def receipt_image(receipt_id: int):
+    def receipt_image(request: Request, receipt_id: int):
         # Served by image hash from one fixed folder - never from a stored or user-supplied path.
         c = conn()
         try:
-            row = c.execute("SELECT image_sha256 FROM receipts WHERE id = ?", (receipt_id,)).fetchone()
+            uid = me_id(request)
+            row = c.execute("SELECT image_sha256 FROM receipts WHERE id = ?", (receipt_id,)).fetchone()                 if uid is None or db.can_view_receipt(c, receipt_id, uid) else None
         finally:
             c.close()
         if row is None or not all(ch in "0123456789abcdef" for ch in row[0]):

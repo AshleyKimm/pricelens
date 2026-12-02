@@ -58,8 +58,9 @@ def build(store: str, day: str, currency: str, lines: list[ManualLine], subtotal
         legibility="good", lines=out)
 
 
-def add(conn, ext: ExtractedReceipt, *, today: date | None = None, save_if_flagged: bool = False) -> ManualOutcome:
-    """Verify, then save if it passed (or if asked to keep a flagged one for review)."""
+def add(conn, ext: ExtractedReceipt, *, today: date | None = None, save_if_flagged: bool = False,
+        owner_id: int | None = None) -> ManualOutcome:
+    """Verify, then save if it passed (or if asked to keep a flagged one for review). owner_id: the account."""
     result = verify(ext, today=today)
     rec = result.receipt                    # same backstop as AI receipts: no card/loyalty-like numbers stored
     rec.store_name = scrub_text(rec.store_name) if rec.store_name else rec.store_name
@@ -71,7 +72,9 @@ def add(conn, ext: ExtractedReceipt, *, today: date | None = None, save_if_flagg
     if (dup := likely_duplicate(conn, result)) is not None:
         result.issues.append(Issue("D1", f"possible duplicate of receipt #{dup}: same store, date and total"))
     raw = scrub_text(json.dumps(ext.model_dump(), sort_keys=True))
-    rid = db.save_receipt(conn, sha256="manual:" + hashlib.sha256(raw.encode()).hexdigest(), redacted_path=None,
+    # The same bill typed by two different people is two receipts; typed twice by one person, a duplicate.
+    key = raw if owner_id is None else f"{raw}|owner:{owner_id}"
+    rid = db.save_receipt(conn, sha256="manual:" + hashlib.sha256(key.encode()).hexdigest(), redacted_path=None,
                           result=result, model="manual", prompt_version="manual", extraction_json=raw,
-                          source="private")
+                          source="private", owner_id=owner_id)
     return ManualOutcome(result, rid)

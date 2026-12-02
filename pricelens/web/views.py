@@ -134,9 +134,9 @@ def product(conn, name: str, units: str = DEFAULT_SYSTEM) -> ProductPage | None:
     )
 
 
-def receipts(conn):
+def receipts(conn, owner_id: int | None = None):
     rows = []
-    for r in db.list_receipts(conn):
+    for r in db.list_receipts(conn, owner_id=owner_id):
         reasons = json.loads(r["review_reasons"])
         rows.append(dict(r) | {"fails": [i["code"] for i in reasons if i["blocking"]]})
     return rows

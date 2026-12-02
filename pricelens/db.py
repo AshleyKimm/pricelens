@@ -104,8 +104,12 @@ def _receipt_values(result: VerificationResult) -> dict:
 
 
 def save_receipt(conn, *, sha256: str, redacted_path: str | None, result: VerificationResult,
-                 model: str, prompt_version: str, extraction_json: str, source: str = "private") -> int:
-    """Insert a receipt and all its lines atomically. Raises DuplicateReceiptError."""
+                 model: str, prompt_version: str, extraction_json: str, source: str = "private",
+                 owner_id: int | None = None) -> int:
+    """Insert a receipt and all its lines atomically. Raises DuplicateReceiptError.
+
+    owner_id: the account it belongs to. None (e.g. `pricelens add` on the command line) means the first account,
+    the person who set the app up; with no accounts yet it stays NULL until the first one is created."""
     if (existing := find_by_sha(conn, sha256)) is not None:
         raise DuplicateReceiptError(existing)
     v = _receipt_values(result)
@@ -114,12 +118,13 @@ def save_receipt(conn, *, sha256: str, redacted_path: str | None, result: Verifi
             cur = conn.execute(
                 """INSERT INTO receipts(image_sha256, redacted_path, store_id, store_name_raw, purchase_date,
                        date_raw, currency, subtotal_cents, tax_cents, total_cents, legibility, status,
-                       review_reasons, model, prompt_version, extraction_json, source)
+                       review_reasons, model, prompt_version, extraction_json, source, owner_id)
                    VALUES (:sha, :path, :store_id, :store_name_raw, :purchase_date, :date_raw, :currency,
                        :subtotal_cents, :tax_cents, :total_cents, :legibility, :status, :review_reasons,
-                       :model, :prompt_version, :extraction_json, :source)""",
+                       :model, :prompt_version, :extraction_json, :source,
+                       COALESCE(:owner, (SELECT MIN(id) FROM users)))""",
                 dict(v, sha=sha256, path=redacted_path, store_id=_store_id(conn, v["store_name_raw"]), source=source,
-                     model=model, prompt_version=prompt_version, extraction_json=extraction_json),
+                     model=model, prompt_version=prompt_version, extraction_json=extraction_json, owner=owner_id),
             )
             receipt_id = cur.lastrowid
             _insert_lines(conn, receipt_id, result.receipt.lines)
@@ -173,15 +178,27 @@ def get_lines(conn, receipt_id: int) -> list[Line]:
                  r["unit"], r["unit_price_cents"], r["line_total_cents"], r["applies_to_line"]) for r in rows]
 
 
-def list_receipts(conn, status: str | None = None):
+def list_receipts(conn, status: str | None = None, owner_id: int | None = None):
     sql = """SELECT r.id, r.status, r.purchase_date, r.total_cents, r.review_reasons,
                     COALESCE(s.name, r.store_name_raw) AS store
-             FROM receipts r LEFT JOIN stores s ON s.id = r.store_id"""
-    args = ()
+             FROM receipts r LEFT JOIN stores s ON s.id = r.store_id WHERE 1 = 1"""
+    args: tuple = ()
     if status:
-        sql += " WHERE r.status = ?"
-        args = (status,)
+        sql += " AND r.status = ?"
+        args += (status,)
+    if owner_id is not None:
+        sql += " AND r.owner_id = ?"
+        args += (owner_id,)
     return conn.execute(sql + " ORDER BY r.id", args).fetchall()
+
+
+def can_view_receipt(conn, receipt_id: int, user_id: int) -> bool:
+    """Receipts are private (Layer 6): visible to the owner and to members of a group the receipt is in."""
+    return conn.execute(
+        """SELECT 1 FROM receipts r WHERE r.id = ? AND (r.owner_id = ? OR EXISTS (
+               SELECT 1 FROM group_receipts gr JOIN group_members gm ON gm.group_id = gr.group_id
+               JOIN people p ON p.id = gm.person_id
+               WHERE gr.receipt_id = r.id AND p.user_id = ?))""", (receipt_id, user_id, user_id)).fetchone() is not None
 
 
 def observations(conn, query: str) -> list[Observation]:

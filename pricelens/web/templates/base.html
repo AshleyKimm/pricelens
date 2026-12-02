@@ -1,11 +1,12 @@
-<!doctype html>
+{% from "_ui.html" import avatar %}<!doctype html>
 <html lang="en"{% if theme in ("light", "dark") %} data-theme="{{ theme }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}PriceLens{% endblock %}</title>
-{% if static %}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">{% endif %}
+{% if static %}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">{% endif %}
 <link rel="stylesheet" href="/static/style.css?v={{ css_version }}">
+<script src="/static/copy.js?v={{ js_version }}" defer></script>
 </head>
 <body>
 {%- set path = request.url.path -%}
@@ -13,13 +14,16 @@
 {%- elif path.startswith("/receipts") %}{% set section = "receipts" %}
 {%- elif path.startswith("/labels") %}{% set section = "labels" %}
 {%- elif path.startswith("/groups") %}{% set section = "groups" %}
+{%- elif path.startswith("/people") or path.startswith("/u/") %}{% set section = "people" %}
+{%- elif path.startswith("/settings") or path in ("/login", "/register") %}{% set section = "account" %}
 {%- else %}{% set section = "products" %}{% endif -%}
 <header class="top">
   <div class="top-row">
     <a class="brand" href="/">PriceLens</a>
     <nav class="tabs" aria-label="Sections">
       {% for key, href, label in [("products", "/", "Products"), ("receipts", "/receipts", "Receipts"),
-                                  ("labels", "/labels", "Labels"), ("groups", "/groups", "Split bills")] %}
+                                  ("groups", "/groups", "Split bills"), ("people", "/people", "People"),
+                                  ("labels", "/labels", "Labels")] %}
       <a class="tab" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
@@ -30,7 +34,16 @@
       {% if not static %}<div class="seg-group icons" role="group" aria-label="Theme">
         {% for t, icon in [("auto", "◐"), ("light", "☀"), ("dark", "☾")] %}{% if t == theme %}<span class="seg on" aria-current="true" title="{{ t | capitalize }} theme"><span aria-hidden="true">{{ icon }}</span><span class="sr-only">{{ t }} theme</span></span>{% else %}<a class="seg" href="/theme?t={{ t }}&amp;next={{ here | urlq }}" title="{{ t | capitalize }} theme"><span aria-hidden="true">{{ icon }}</span><span class="sr-only">{{ t }} theme</span></a>{% endif %}{% endfor %}
       </div>{% endif %}
-      {% if writable %}<a class="btn-new" href="/receipts/new"{% if section == "new" %} aria-current="page"{% endif %}>+ Type in a receipt</a>{% endif %}
+      {% if writable and me %}<a class="btn-new" href="/receipts/new"{% if section == "new" %} aria-current="page"{% endif %}>+ Receipt</a>
+      <details class="menu">
+        <summary aria-label="Account menu">{{ avatar(me, "sm") }}</summary>
+        <div class="menu-panel">
+          <p class="menu-who"><strong>{{ me.display_name }}</strong><br><span class="muted">@{{ me.username }}</span></p>
+          <a href="/u/{{ me.username }}">Your profile</a>
+          <a href="/settings">Settings</a>
+          <form method="post" action="/logout"><button class="link" type="submit">Log out</button></form>
+        </div>
+      </details>{% endif %}
     </div>
   </div>
   {% if mode == "demo" %}<div class="demo-strip">Demo · fake data · read-only</div>{% endif %}

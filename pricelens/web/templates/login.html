@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ "Sign up" if mode == "register" else "Log in" }} · PriceLens{% endblock %}
+{% block content %}
+<div class="auth">
+  <section class="card">
+    {% if mode == "register" %}
+    <h1>{% if first %}Set up PriceLens{% else %}Create an account{% endif %}</h1>
+    <p class="muted">{% if first %}You're the first account, so the receipts and groups already here become yours.
+      {% else %}Track prices, split bills and post what you cook.{% endif %}</p>
+    {% else %}
+    <h1>Welcome back</h1>
+    <p class="muted">Log in to see your receipts and groups.</p>
+    {% endif %}
+    {% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+    <form class="stack" method="post" action="/{{ 'register' if mode == 'register' else 'login' }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label>Username <input id="a-user" name="username" value="{{ f.username or '' }}" required maxlength="20"
+        autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. alex_k"></label>
+      {% if mode == "register" %}
+      <label>Name people see <input id="a-name" name="display_name" value="{{ f.display_name or '' }}" maxlength="60" autocomplete="name" placeholder="Alex Kim"></label>
+      {% endif %}
+      <label>Password <input id="a-pw" type="password" name="password" required minlength="{{ 8 if mode == 'register' else 1 }}" maxlength="200"
+        autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}"></label>
+      {% if mode == "register" %}
+      <label>Password again <input id="a-pw2" type="password" name="password2" required minlength="8" maxlength="200" autocomplete="new-password"></label>
+      <p class="muted small">At least 8 characters. Stored only as a salted scrypt hash.</p>
+      {% endif %}
+      <button type="submit">{{ "Create account" if mode == "register" else "Log in" }}</button>
+    </form>
+    {% if not first %}
+    <p class="auth-switch">{% if mode == "register" %}Have an account? <a href="/login?next={{ next | urlq }}">Log in</a>
+      {% else %}New here? <a href="/register?next={{ next | urlq }}">Create an account</a>{% endif %}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

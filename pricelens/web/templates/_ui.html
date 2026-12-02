@@ -1,0 +1,17 @@
+{# Small shared pieces. Import with: {% from "_ui.html" import avatar, copy, person %} #}
+
+{% macro avatar(user, size="md") -%}
+{%- if user and user.avatar_sha256 -%}
+<img class="av av-{{ size }}" src="/avatars/{{ user.avatar_sha256 }}.jpg" alt="" width="40" height="40">
+{%- else -%}
+<span class="av av-{{ size }} av-initial" aria-hidden="true">{{ ((user.display_name if user else "?") or "?")[:1] | upper }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro copy(value, label="Copy") -%}
+<button type="button" class="copy" data-copy="{{ value }}" hidden>{{ label }}</button>
+{%- endmacro %}
+
+{% macro person(user) -%}
+<a class="person" href="/u/{{ user.username }}">{{ avatar(user, "sm") }}<span><strong>{{ user.display_name }}</strong> <span class="muted">@{{ user.username }}</span></span></a>
+{%- endmacro %}

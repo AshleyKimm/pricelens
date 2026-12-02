@@ -22,3 +22,13 @@ def receipt_ocr(im):
     from pricelens.redact import Word
     return [Word("MILK", 2, 2, 20, 8, (1, 1, 1)), Word("1.00", 30, 2, 10, 8, (1, 1, 1)),
             Word("TOTAL", 2, 14, 20, 8, (1, 1, 2)), Word("1.00", 30, 14, 10, 8, (1, 1, 2))]
+
+
+def signed_in(client, username="tester", password="password123"):
+    """Local mode needs a login (Layer 6). Signs up (the first account owns the fixture's receipts) or logs in."""
+    r = client.post("/register", data={"username": username, "display_name": username.title(),
+                                       "password": password, "password2": password}, follow_redirects=False)
+    if r.status_code != 303:   # already exists: log in instead
+        r = client.post("/login", data={"username": username, "password": password}, follow_redirects=False)
+    assert r.status_code == 303 and "pl_session" in r.headers.get("set-cookie", ""), r.text[:300]
+    return client

@@ -36,7 +36,7 @@ def page_file(url: str) -> str:
     path = parts.path.strip("/")
     if path.endswith("/image"):
         return f"{path}.jpg"
-    if path.startswith("static/"):
+    if path.startswith(("static/", "avatars/")) or path.endswith((".jpg", ".css", ".js")):
         return path
     if parts.query:
         path = posixpath.join(path, "-".join(_slug(f"{k} {v}") for k, v in parse_qsl(parts.query)))
@@ -46,7 +46,7 @@ def page_file(url: str) -> str:
 def _shared(url: str) -> bool:
     """Files that are the same in both unit systems, so they're written once, outside metric/."""
     path = urlsplit(url).path
-    return path.startswith("/static/") or path.endswith("/image")
+    return path.startswith(("/static/", "/avatars/", "/media/")) or path.endswith("/image")
 
 
 def _internal(url: str) -> bool:

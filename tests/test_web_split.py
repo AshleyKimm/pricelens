@@ -5,9 +5,10 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import line, receipt
+from helpers import signed_in, line, receipt
 
 from pricelens import db
+from pricelens.accounts import first_user_id
 from pricelens.groups import add_member, add_receipt, create_group, set_split
 from pricelens.split import LineSplit
 from pricelens.verify import verify
@@ -34,7 +35,7 @@ def root(tmp_path):
 
 @pytest.fixture
 def local(root):
-    return TestClient(create_app("local", root=root))
+    return signed_in(TestClient(create_app("local", root=root)))
 
 
 def ids(root):
@@ -70,7 +71,7 @@ def test_create_group_add_people_receipt_split_and_settle(local, root):
 
 def test_bad_custom_split_shows_a_message_and_saves_nothing(local, root):
     conn = db.connect(root / "data" / "pricelens.db")
-    gid = create_group(conn, "G", "USD")
+    gid = create_group(conn, "G", "USD", created_by=first_user_id(conn))
     a, b = add_member(conn, gid, "Alex"), add_member(conn, gid, "Sam")
     add_receipt(conn, gid, 1, a)
     conn.close()
@@ -85,7 +86,7 @@ def test_bad_custom_split_shows_a_message_and_saves_nothing(local, root):
 
 def test_flagged_receipt_cannot_be_added_through_the_form(local, root):
     conn = db.connect(root / "data" / "pricelens.db")
-    gid = create_group(conn, "G", "USD")
+    gid = create_group(conn, "G", "USD", created_by=first_user_id(conn))
     a = add_member(conn, gid, "Alex")
     conn.close()
     r = local.post(f"/groups/{gid}/receipts", data={"receipt_id": "2", "payer_id": str(a)})
@@ -120,7 +121,7 @@ def test_new_receipt_page_is_not_mistaken_for_a_receipt_id(local):
 
 def test_demo_shows_groups_read_only(root):
     conn = db.connect(root / "data" / "pricelens.db")
-    gid = create_group(conn, "Roommates", "USD")
+    gid = create_group(conn, "Roommates", "USD", created_by=first_user_id(conn))
     a, b = add_member(conn, gid, "Alex"), add_member(conn, gid, "Sam")
     add_receipt(conn, gid, 1, a)
     for lid in ids(root).values():
@@ -164,7 +165,7 @@ def test_committed_demo_has_a_complete_example_group(tmp_path):
 
 def _group_with_people(root):
     conn = db.connect(root / "data" / "pricelens.db")
-    gid = create_group(conn, "Dinner", "USD")
+    gid = create_group(conn, "Dinner", "USD", created_by=first_user_id(conn))
     a, b = add_member(conn, gid, "Alex"), add_member(conn, gid, "Sam")
     conn.close()
     return gid, a, b
@@ -218,9 +219,8 @@ def test_demo_has_no_bill_form_or_route(root):
 def test_saved_receipts_are_listed_with_why_some_cant_be_added(local):
     r = local.post("/groups", data={"name": "Trip", "currency": "CAD"})
     gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
-    assert "Choose a saved receipt" not in local.get(f"/groups/{gid}").text   # people come first
-    page = local.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
-    assert "Choose a saved receipt" in page
+    page = local.get(f"/groups/{gid}").text
+    assert ">Tester</a>" in page and "Choose a saved receipt" in page          # the creator joins automatically
     assert "in USD, this group is CAD" in page and "needs review first" in page
     assert 'name="receipt_id"' not in page                                    # nothing addable here
 
@@ -237,7 +237,7 @@ def test_saved_receipt_list_says_already_added(local):
 
 def test_no_saved_receipts_points_to_the_ways_to_add_one(tmp_path):
     db.connect(tmp_path / "data" / "pricelens.db").close()
-    client = TestClient(create_app("local", root=tmp_path))
+    client = signed_in(TestClient(create_app("local", root=tmp_path)))
     r = client.post("/groups", data={"name": "Trip", "currency": "USD"})
     gid = int(re.search(r"/groups/(\d+)", str(r.url)).group(1))
     page = client.post(f"/groups/{gid}/members", data={"name": "Alex"}).text
