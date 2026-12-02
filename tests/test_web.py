@@ -132,6 +132,14 @@ def test_cross_origin_post_refused(local):
     assert r.status_code == 403
 
 
+def test_same_origin_post_from_a_real_browser_is_accepted(local):
+    """Browsers send Origin on form posts; the tests above didn't, which hid a bug: with Referrer-Policy
+    no-referrer, Chrome/Edge send "Origin: null", so every real form post was refused."""
+    assert local.get("/").headers["referrer-policy"] == "same-origin"
+    r = local.post("/groups", data={"name": "Trip"}, headers={"origin": "http://testserver"})
+    assert r.status_code == 200 and "Trip" in r.text
+
+
 def test_demo_mode_has_no_write_routes(demo):
     page = demo.get("/labels").text
     assert "<form" not in page and "read-only" in page

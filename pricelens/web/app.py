@@ -94,7 +94,9 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
         resp = await call_next(request)
         resp.headers["Content-Security-Policy"] = CSP
         resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Referrer-Policy"] = "no-referrer"
+        # same-origin, not no-referrer: with no-referrer, Chrome and Edge send "Origin: null" on our own form
+        # posts, and the check above then refuses them. Other sites still get no referrer at all.
+        resp.headers["Referrer-Policy"] = "same-origin"
         return resp
 
     # Expense splitter (Layer 5): read pages in both modes, write routes only when writable.
