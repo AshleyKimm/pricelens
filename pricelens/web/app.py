@@ -29,6 +29,7 @@ HERE = Path(__file__).parent
 CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; "
        "base-uri 'none'; frame-ancestors {frames}")
 THEMES = ("auto", "light", "dark")
+MAX_BODY = 6 * 1024 * 1024
 # A site allowed to show this app in an iframe: https, a host name, optional port. Nothing else, so the value can't
 # smuggle another directive into the header.
 _ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?")
@@ -176,6 +177,11 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
             origin = request.headers.get("origin")
             if origin and urlparse(origin).netloc != request.url.netloc:
                 return HTMLResponse("cross-origin request refused", status_code=403)
+            # Refuse oversized bodies before reading them (a photo is at most 5 MB; the rest is small form text).
+            # Browsers always send Content-Length for forms, so a missing or bad one is refused too.
+            size = request.headers.get("content-length", "")
+            if not size.isdigit() or int(size) > MAX_BODY:
+                return HTMLResponse("that upload is too large (max 5 MB per picture)", status_code=413)
         resp = await call_next(request)
         resp.headers["Content-Security-Policy"] = csp
         resp.headers["X-Content-Type-Options"] = "nosniff"

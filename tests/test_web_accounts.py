@@ -248,3 +248,26 @@ def test_demo_has_profiles_but_no_login_or_writes(root, alex):
     assert demo.get("/login").status_code == 404 and demo.get("/settings").status_code == 404
     assert demo.post("/u/alex/follow").status_code in (404, 405)
     assert "<form" not in demo.get("/u/alex").text
+
+
+def test_duplicate_note_never_points_at_someone_elses_receipt(tmp_path):
+    """D1 compares with your own receipts only: the note "possible duplicate of #1" would otherwise tell Sam that
+    Alex bought the same total at the same store that day."""
+    from pricelens import accounts
+    from pricelens.pipeline import likely_duplicate
+    conn = db.connect(tmp_path / "x.db")
+    alex = accounts.create_user(conn, "alex", "password123")
+    sam = accounts.create_user(conn, "sam", "password123")
+    rid = _save(conn, "d", owner=alex)
+    again = verify(receipt([line("MILK 1GAL 3.49", "3.49", desc="MILK 1GAL")], subtotal="3.49", total="3.49",
+                           store="A MART"))
+    assert likely_duplicate(conn, again, alex) == rid
+    assert likely_duplicate(conn, again, sam) is None
+    assert likely_duplicate(conn, again) == rid                 # the command line (owner unknown) still checks all
+    conn.close()
+
+
+def test_oversized_upload_refused_before_reading(alex):
+    big = b"x" * (6 * 1024 * 1024 + 1)
+    r = alex.post("/settings/avatar", files={"picture": ("big.png", big, "image/png")})
+    assert r.status_code == 413

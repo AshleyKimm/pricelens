@@ -95,16 +95,21 @@ def process(
     return Processed(path, sha, redacted_path, extraction, result, attempts)
 
 
-def likely_duplicate(conn, result: VerificationResult) -> int | None:
-    """D1: another receipt with the same store, date and total (e.g. two photos of one receipt)."""
+def likely_duplicate(conn, result: VerificationResult, owner_id: int | None = None) -> int | None:
+    """D1: another receipt with the same store, date and total (e.g. two photos of one receipt).
+
+    owner_id: compare only with that account's receipts. Otherwise the note "possible duplicate of #12" would
+    tell one user that someone else bought the same total at the same store that day."""
     r = result.receipt
     if not (r.store_name and r.purchase_date and r.total_cents is not None):
         return None
+    mine = "" if owner_id is None else " AND r.owner_id = ?"
     row = conn.execute(
-        """SELECT r.id FROM receipts r JOIN stores s ON s.id = r.store_id
-           WHERE s.name_key = ? AND r.purchase_date = ? AND r.total_cents = ? AND r.status != 'rejected'
+        f"""SELECT r.id FROM receipts r JOIN stores s ON s.id = r.store_id
+           WHERE s.name_key = ? AND r.purchase_date = ? AND r.total_cents = ? AND r.status != 'rejected'{mine}
            ORDER BY r.id LIMIT 1""",
-        (db.store_key(r.store_name), r.purchase_date.isoformat(), r.total_cents),
+        (db.store_key(r.store_name), r.purchase_date.isoformat(), r.total_cents)
+        + (() if owner_id is None else (owner_id,)),
     ).fetchone()
     return row[0] if row else None
 

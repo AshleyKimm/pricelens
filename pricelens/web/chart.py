@@ -68,7 +68,9 @@ def line_chart_svg(series: list[Series], currency: str = "USD", title: str = "",
     if d0 == d1:
         d0, d1 = date.fromordinal(d0.toordinal() - 3), date.fromordinal(d1.toordinal() + 3)
     lo, hi = min(vals), max(vals)
-    margin = max((hi - lo) * 0.15, 25)
+    # Padding scales with the prices: a fixed 25c floor squashed small unit prices (9c per 100 ml) into the
+    # bottom fifth of an axis that ran to 40c.
+    margin = max((hi - lo) * 0.15, hi * 0.08, 1)
     yt = nice_ticks(max(lo - margin, 0), hi + margin)
     ylo, yhi = yt[0], yt[-1]
 
