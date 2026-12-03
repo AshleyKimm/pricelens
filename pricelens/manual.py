@@ -69,7 +69,7 @@ def add(conn, ext: ExtractedReceipt, *, today: date | None = None, save_if_flagg
         line.description = scrub_text(line.description) if line.description else line.description
     if result.status != "verified" and not save_if_flagged:
         return ManualOutcome(result, None)
-    if (dup := likely_duplicate(conn, result)) is not None:
+    if (dup := likely_duplicate(conn, result, owner_id)) is not None:
         result.issues.append(Issue("D1", f"possible duplicate of receipt #{dup}: same store, date and total"))
     raw = scrub_text(json.dumps(ext.model_dump(), sort_keys=True))
     # The same bill typed by two different people is two receipts; typed twice by one person, a duplicate.

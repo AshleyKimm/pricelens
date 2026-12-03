@@ -2,6 +2,7 @@
 import json
 import shutil
 import sqlite3
+import re
 from datetime import date
 from pathlib import Path
 
@@ -345,3 +346,18 @@ def test_frame_ancestors_rejects_anything_but_https_origins(bad):
     from pricelens.web.app import frame_ancestors
     with pytest.raises(ValueError):
         frame_ancestors(bad)
+
+
+def test_chart_axis_fits_small_unit_prices():
+    """Metric milk is ~9c per 100 ml: the axis should hug that, not run to 40c."""
+    from pricelens.web.chart import Series, line_chart_svg
+    svg = line_chart_svg([Series("A", 1, [(date(2026, 10, 1), 7), (date(2026, 11, 1), 9)])])
+    labels = re.findall(r'class="axis"[^>]*>\$([0-9.]+)<', svg)
+    assert labels and float(labels[-1]) <= 0.12 and float(labels[0]) >= 0.05
+
+
+def test_chart_axis_for_shelf_prices_unchanged():
+    from pricelens.web.chart import Series, line_chart_svg
+    svg = line_chart_svg([Series("A", 1, [(date(2026, 10, 1), 279), (date(2026, 11, 1), 339)])])
+    labels = [float(v) for v in re.findall(r'class="axis"[^>]*>\$([0-9.]+)<', svg)]
+    assert min(labels) <= 2.79 and max(labels) >= 3.39 and max(labels) - min(labels) <= 1.5
