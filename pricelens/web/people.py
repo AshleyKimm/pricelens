@@ -35,7 +35,8 @@ def profile_data(c, user, me) -> dict:
     """What a profile page shows. The e-Transfer address only to the person themself and to people who share a
     group with them (the people who'd actually send them money)."""
     show_et = me is not None and (me["id"] == user["id"] or accounts.share_a_group(c, me["id"], user["id"]))
-    return {"u": user, "counts": accounts.counts(c, user["id"]),
+    from ..foodtype import describe
+    return {"u": user, "counts": accounts.counts(c, user["id"]), "food": describe(user["food_type"]),
             "etransfer": user["etransfer"] if (show_et or me is None) else None,  # me is None: demo, fake data
             "following_them": me is not None and accounts.is_following(c, me["id"], user["id"]),
             "is_me": me is not None and me["id"] == user["id"]}

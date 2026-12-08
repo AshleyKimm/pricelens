@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import avatar, copy %}
+{% from "_ui.html" import avatar, copy with context %}
 {% block title %}{{ u.display_name }} (@{{ u.username }}) · PriceLens{% endblock %}
 {% block content %}
 {% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
@@ -10,6 +10,10 @@
     <h1>{{ u.display_name }}</h1>
     <p class="muted">@{{ u.username }}</p>
     {% if u.bio %}<p class="bio">{{ u.bio }}</p>{% endif %}
+    {% if food %}<p class="food-line"><a href="/food-types/{{ food.code }}"><span aria-hidden="true">{{ food.emoji }}</span>
+      <strong>{{ food.code }}</strong> · {{ food.name }}</a></p>
+    {% elif is_me and writable %}<p class="food-line"><a href="/food-type">🍽️ Take the food type quiz</a>
+      <span class="muted small">and get a tag on your picture</span></p>{% endif %}
     <p class="stats">
       <a href="/u/{{ u.username }}/followers"><strong>{{ counts.followers }}</strong> follower{{ "s" if counts.followers != 1 }}</a>
       <a href="/u/{{ u.username }}/following"><strong>{{ counts.following }}</strong> following</a>

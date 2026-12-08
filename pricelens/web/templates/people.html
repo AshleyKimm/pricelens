@@ -4,7 +4,8 @@
 {% block content %}
 {% if owner %}<p class="muted"><a href="/u/{{ owner.username }}">← {{ owner.display_name }}</a></p>{% endif %}
 <h1>{{ heading }}</h1>
-{% if not owner %}<p class="muted">Follow people to add them to split-bill groups in one click and see their posts.</p>{% endif %}
+{% if not owner %}<p class="muted">Follow people to see their posts. Friends (you follow each other) can add each other to
+  split-bill groups. The tag on a picture is their <a href="/food-types">food type</a>.</p>{% endif %}
 {% if users %}
 <ul class="people-grid">
   {% for p in users %}{% set u = p.u %}

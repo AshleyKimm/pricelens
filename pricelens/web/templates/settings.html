@@ -23,6 +23,20 @@
 </section>
 
 <section class="card">
+  <h2>Food type</h2>
+  {% if me.food_type %}
+  <p>Your profile picture shows <a href="/food-types/{{ me.food_type }}"><strong>{{ me.food_type }}</strong></a>.</p>
+  <div class="row-actions">
+    <a class="btn-quiet" href="/food-type">Retake the quiz</a>
+    <form method="post" action="/food-type/remove"><button class="quiet" type="submit">Take it off my profile</button></form>
+  </div>
+  {% else %}
+  <p class="muted">Twelve quick questions give you one of 16 four-letter food types, shown as a tag on your picture.</p>
+  <a class="btn-quiet" href="/food-type">Take the quiz</a>
+  {% endif %}
+</section>
+
+<section class="card">
   <h2>Profile</h2>
   <form class="stack" method="post" action="/settings/profile">
     <label>Name people see <input id="s-name" name="display_name" value="{{ me.display_name }}" required maxlength="60"></label>

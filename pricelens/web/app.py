@@ -24,7 +24,7 @@ from .. import accounts, db
 from ..categories import CATEGORIES, category_label
 from ..money import format_amount
 from ..units import DEFAULT_SYSTEM, SYSTEMS
-from . import people, social, splitting, views
+from . import foodtypes, people, social, splitting, views
 
 HERE = Path(__file__).parent
 CSP = ("default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; "
@@ -117,7 +117,8 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     templates.env.filters["when"] = when
     # ?v=<hash of the stylesheet>: a changed style.css gets a new URL, so browsers never show a stale cached copy.
     css_version = hashlib.sha256((HERE / "static" / "style.css").read_bytes()).hexdigest()[:10]
-    js_version = hashlib.sha256((HERE / "static" / "copy.js").read_bytes()).hexdigest()[:10]
+    js_version = hashlib.sha256((HERE / "static" / "copy.js").read_bytes()
+                                + (HERE / "static" / "foodtype.js").read_bytes()).hexdigest()[:10]
     templates.env.globals.update(mode=mode, writable=writable, categories=list(CATEGORIES), css_version=css_version, js_version=js_version,
                                  static=static)
 
@@ -224,6 +225,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     people.register(app, conn=conn, page=page, writable=writable, avatars_dir=avatars_dir,
                     throttle=accounts.LoginThrottle())
     social.register(app, conn=conn, page=page, writable=writable, media_dir=media_dir, me_id=me_id)
+    foodtypes.register(app, conn=conn, page=page, writable=writable, me_id=me_id)
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request, q: str = ""):

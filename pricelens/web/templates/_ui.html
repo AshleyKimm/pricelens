@@ -1,11 +1,14 @@
 {# Small shared pieces. Import with: {% from "_ui.html" import avatar, copy, person %} #}
 
 {% macro avatar(user, size="md") -%}
+{%- set tagged = user and user.food_type and size in ("md", "lg", "xl") -%}
+{%- if tagged %}<span class="av-wrap av-wrap-{{ size }}">{% endif -%}
 {%- if user and user.avatar_sha256 -%}
 <img class="av av-{{ size }}" src="/avatars/{{ user.avatar_sha256 }}.jpg" alt="" width="40" height="40">
 {%- else -%}
 <span class="av av-{{ size }} av-initial" aria-hidden="true">{{ ((user.display_name if user else "?") or "?")[:1] | upper }}</span>
 {%- endif -%}
+{%- if tagged %}<span class="ftag" title="Food type {{ user.food_type }}">{{ user.food_type }}</span></span>{% endif -%}
 {%- endmacro %}
 
 {% macro copy(value, label="Copy") -%}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Food type quiz · PriceLens{% endblock %}
+{% block content %}
+<div class="quiz-head">
+  <h1>What's your food type?</h1>
+  <p class="muted">Twelve quick either/or questions. You get one of 16 four-letter types, one letter per axis:
+    {% for (x, xw), (y, yw) in axes %}{{ xw }} (<strong>{{ x }}</strong>) or {{ yw }} (<strong>{{ y }}</strong>){{ "; " if not loop.last else "." }}{% endfor %}
+    {% if writable %}It shows as a tag on your profile picture.{% else %}This is the demo: nothing is saved.{% endif %}
+    <a href="/food-types">See all 16 types</a>.</p>
+</div>
+{% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+<form id="quiz" class="quiz" {% if writable %}method="post" action="/food-type"{% else %}data-client{% endif %}>
+  {% for (x, _), (y, _) in axes %}<span data-axis data-a="{{ x }}" data-b="{{ y }}" hidden></span>{% endfor %}
+  {% for q in questions %}
+  <fieldset class="card q">
+    <legend><span class="q-no">{{ loop.index }}</span> {{ q.text }}</legend>
+    <div class="q-options">
+      {% for key, (text, letter) in [("a", q.a), ("b", q.b)] %}
+      <label class="q-option"><input type="radio" name="{{ q.id }}" value="{{ key }}" data-letter="{{ letter }}" required>
+        <span>{{ text }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <button type="submit" class="quiz-go"{% if not writable %} hidden{% endif %}>See my food type</button>
+</form>
+<nav class="type-index" aria-label="All food types" hidden>
+  {% for code in types %}<a data-type="{{ code }}" href="/food-types/{{ code }}">{{ code }}</a>{% endfor %}
+</nav>
+{% if not writable %}<script src="/static/foodtype.js?v={{ js_version }}" defer></script>{% endif %}
+{% endblock %}
