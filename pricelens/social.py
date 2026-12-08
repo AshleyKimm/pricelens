@@ -122,7 +122,7 @@ class Post:
 
 def _posts(conn, where: str, args: tuple, viewer_id: int | None, limit: int, with_comments: bool = False) -> list[Post]:
     rows = conn.execute(
-        f"""SELECT p.*, u.username, u.display_name, u.avatar_sha256, r.title AS recipe_title
+        f"""SELECT p.*, u.username, u.display_name, u.avatar_sha256, u.food_type, r.title AS recipe_title
             FROM posts p JOIN users u ON u.id = p.user_id LEFT JOIN recipes r ON r.id = p.recipe_id
             WHERE {where} ORDER BY p.created_at DESC, p.id DESC LIMIT ?""", (*args, limit)).fetchall()
     out = []
@@ -141,7 +141,7 @@ def _posts(conn, where: str, args: tuple, viewer_id: int | None, limit: int, wit
                WHERE pi.post_id = ? ORDER BY li.id""", (p["id"],))]
         n_comments = conn.execute("SELECT COUNT(*) FROM comments WHERE post_id = ?", (p["id"],)).fetchone()[0]
         post = Post(p["id"], {"username": p["username"], "display_name": p["display_name"],
-                              "avatar_sha256": p["avatar_sha256"]},
+                              "avatar_sha256": p["avatar_sha256"], "food_type": p["food_type"]},
                     p["body"], p["photo_sha256"], p["created_at"],
                     {"id": p["recipe_id"], "title": p["recipe_title"]} if p["recipe_id"] else None,
                     items, counts, mine, n_comments)

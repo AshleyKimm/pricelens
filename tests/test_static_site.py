@@ -62,7 +62,10 @@ def test_static_pages_need_no_server(site):
     out, _ = site
     for f in out.rglob("*.html"):
         page = f.read_text(encoding="utf-8")
-        assert "<form" not in page and "/theme?" not in page and "/units?" not in page
+        forms = re.findall(r"<form[^>]*>", page)
+        # The only form is the food type quiz, scored in the browser (data-client): nothing posts to a server.
+        assert all("data-client" in f and "action=" not in f and "method=" not in f for f in forms), forms
+        assert "/theme?" not in page and "/units?" not in page
         assert "Content-Security-Policy" in page                  # no server to send headers, so a meta tag
     assert (out / "static" / "style.css").exists() and (out / ".nojekyll").exists()
 
@@ -76,3 +79,15 @@ def test_units_switch_links_the_two_copies_of_the_same_page(site):
 def test_only_the_demo_can_be_exported(root):  # noqa: F811
     with pytest.raises(ValueError):
         create_app("local", root=root, static=True)
+
+
+def test_food_type_quiz_works_without_a_server(site):
+    """The quiz page's hidden type links (where foodtype.js sends you) point at exported static pages."""
+    out, _ = site
+    quiz = (out / "food-type" / "index.html").read_text(encoding="utf-8")
+    links = re.findall(r'data-type="([A-Z]{4})" href="([^"]+)"', quiz)
+    assert len(links) == 16
+    for code, href in links:
+        assert (out / "food-type" / href / "index.html").resolve() == (out / "food-types" / code / "index.html").resolve()
+        assert (out / "food-types" / code / "index.html").exists()
+    assert (out / "static" / "foodtype.js").exists()

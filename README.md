@@ -284,6 +284,24 @@ HTTP, so it warns that passwords cross your Wi-Fi unencrypted; use it only on a 
 - **Demo:** four fake users with generated pictures, 5 posts with generated food pictures, 4 recipes, reactions and
   comments, all fake and read-only.
 
+## Food type quiz
+
+Like a personality quiz, but for food. Twelve either/or questions give one of **16 four-letter types**, one letter
+per axis: **S**weet or sa**V**ory, **R**ich or **L**ight, **H**ot or **M**ild, **E**xplorer or **C**omfort. For example,
+**VRHE · Street Food Hunter**. Taking it is optional. Your type shows as a **tag on your profile picture** (profile,
+People page, post cards), and each type has a page listing who has it. Retake it or take it off in Settings.
+
+| All 16 types | Tag on a profile |
+|---|---|
+| ![The 16 food types, each with an emoji, code, name and how many people have it](docs/screenshots/food-types.png) | ![A profile picture with a VRHE tag and a link to the Street Food Hunter type](docs/screenshots/profile.png) |
+
+- **Scoring:** three questions per axis, so an axis can't tie: the letter picked two or three times wins. Questions
+  alternate between axes. `foodtype.py` is plain data plus one pure function; a test checks all 16 types are reachable.
+- **Stored** as one column on `users` (migration 009). It never goes to a model.
+- **In the static demo** there's no server to post the answers to. A small script (`static/foodtype.js`, allowed by
+  the same `script-src 'self'` CSP as the Copy button) scores them in the browser and opens the matching type page.
+  Nothing is saved. In the app, the form posts to the server and works without JavaScript.
+
 ## Eval results
 
 Full report, with 95% intervals and every failure listed: [evals/RESULTS.md](evals/RESULTS.md).
@@ -400,7 +418,7 @@ See [PLAN.md](PLAN.md). Each choice there has a one-line "Why".
 ```
 pricelens/   cli, pipeline, extract (Claude/replay/fake), gemini, redact, verify, money, dates, prices, db, policy,
              categorize/labeling, units, reliability/batch/audit, split/groups/manual (Layer 5),
-             accounts/avatars (Layer 6), social (Layer 7), web/, demo, static_site (demo as static pages)
+             accounts/avatars (Layer 6), social (Layer 7), foodtype (quiz), web/, demo, static_site (demo as static pages)
 tests/       unit tests (no network, no API calls)
 evals/       synthetic receipts; CORD download + eval runner
 docs/        README screenshots (synthetic demo data)

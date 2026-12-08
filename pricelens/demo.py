@@ -93,6 +93,7 @@ DEMO_USERS = (
     ("jordan", "Jordan", "Learning to bake bread, one dense loaf at a time.", "jordan@example.com"),
     ("riley", "Riley", "Plant-based, budget-minded, always meal-prepping.", "riley@example.com"),
 )
+DEMO_FOOD_TYPES = {"alex": "VRHE", "sam": "VRMC", "jordan": "SRME"}   # riley hasn't taken it: the quiz is optional
 DEMO_FOLLOWS = (("alex", "sam"), ("sam", "alex"), ("alex", "jordan"), ("jordan", "alex"), ("jordan", "riley"),
                 ("riley", "alex"), ("sam", "riley"), ("riley", "sam"))
 
@@ -106,6 +107,8 @@ def demo_users(conn, avatars_dir: Path) -> dict[str, int]:
         uid = accounts.create_user(conn, username, "", name, password_hash=accounts.NO_LOGIN, bio=bio,
                                    etransfer=etransfer)
         accounts.set_avatar(conn, uid, avatars.save(avatars.generated(name, slot), avatars_dir))
+        if username in DEMO_FOOD_TYPES:
+            accounts.set_food_type(conn, uid, DEMO_FOOD_TYPES[username])
         ids[username] = uid
     for a, b in DEMO_FOLLOWS:
         accounts.follow(conn, ids[a], ids[b])

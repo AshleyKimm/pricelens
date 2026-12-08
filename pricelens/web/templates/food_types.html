@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}The 16 food types · PriceLens{% endblock %}
+{% block content %}
+<div class="quiz-head">
+  <h1>The 16 food types</h1>
+  <p class="muted">Four axes, one letter each:
+    {% for (x, xw), (y, yw) in axes %}{{ xw }} (<strong>{{ x }}</strong>) or {{ yw }} (<strong>{{ y }}</strong>), {{ hints[loop.index0] }}{{ "; " if not loop.last else "." }}{% endfor %}</p>
+  <p><a class="btn-new" href="/food-type">Take the quiz</a></p>
+</div>
+<div class="type-grid">
+  {% for t in types %}
+  <a class="card type-card" href="/food-types/{{ t.code }}">
+    <span class="type-emoji" aria-hidden="true">{{ t.emoji }}</span>
+    <span class="type-code">{{ t.code }}</span>
+    <strong>{{ t.name }}</strong>
+    <span class="muted small">{{ t.words | join(" · ") }}</span>
+    {% if counts.get(t.code) %}<span class="type-count">{{ counts[t.code] }} {{ "person" if counts[t.code] == 1 else "people" }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

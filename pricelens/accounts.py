@@ -249,6 +249,15 @@ def set_avatar(conn, user_id: int, sha256: str | None) -> None:
         conn.execute("UPDATE users SET avatar_sha256 = ? WHERE id = ?", (sha256, user_id))
 
 
+def set_food_type(conn, user_id: int, code: str | None) -> None:
+    """The food type quiz result shown on the profile picture; None takes it off."""
+    from .foodtype import TYPES
+    if code is not None and code not in TYPES:
+        raise AccountError("unknown food type")
+    with conn:
+        conn.execute("UPDATE users SET food_type = ? WHERE id = ?", (code, user_id))
+
+
 # --- sessions ----------------------------------------------------------------------------------------------
 
 def _token_hash(token: str) -> str:
