@@ -1,12 +1,20 @@
 {% extends "base.html" %}
-{% block title %}{{ "Sign up" if mode == "register" else "Log in" }} · PriceLens{% endblock %}
+{% block title %}{{ "Log in" if mode == "login" else "Sign up" }} · PriceLens{% endblock %}
 {% block content %}
 <div class="auth">
   <section class="card">
+    {% if mode == "need_invite" %}
+    <h1>Invite only</h1>
+    {% if err %}<p class="flash err">{{ err }}</p>{% endif %}
+    <p>To make an account here, ask someone who already has one for an invite link. They can make one in
+      <strong>Settings</strong>. Each link works once and lasts a week.</p>
+    <p class="auth-switch">Have an account? <a href="/login?next={{ next | urlq }}">Log in</a></p>
+    {% else %}
     {% if mode == "register" %}
     <h1>{% if first %}Set up PriceLens{% else %}Create an account{% endif %}</h1>
     <p class="muted">{% if first %}You're the first account, so the receipts and groups already here become yours.
-      {% else %}Track prices, split bills and post what you cook.{% endif %}</p>
+      {% elif inviter %}{{ inviter.inviter_name }} (@{{ inviter.inviter }}) invited you. You'll follow each other,
+      so you can split bills together.{% else %}Track prices, split bills and post what you cook.{% endif %}</p>
     {% else %}
     <h1>Welcome back</h1>
     <p class="muted">Log in to see your receipts and groups.</p>
@@ -14,6 +22,7 @@
     {% if err %}<p class="flash err">{{ err }}</p>{% endif %}
     <form class="stack" method="post" action="/{{ 'register' if mode == 'register' else 'login' }}">
       <input type="hidden" name="next" value="{{ next }}">
+      {% if mode == "register" and invite %}<input type="hidden" name="invite" value="{{ invite }}">{% endif %}
       <label>Username <input id="a-user" name="username" value="{{ f.username or '' }}" required maxlength="20"
         autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. alex_k"></label>
       {% if mode == "register" %}
@@ -29,7 +38,8 @@
     </form>
     {% if not first %}
     <p class="auth-switch">{% if mode == "register" %}Have an account? <a href="/login?next={{ next | urlq }}">Log in</a>
-      {% else %}New here? <a href="/register?next={{ next | urlq }}">Create an account</a>{% endif %}</p>
+      {% else %}New here? Ask a friend who uses PriceLens for an invite link.{% endif %}</p>
+    {% endif %}
     {% endif %}
   </section>
 </div>
