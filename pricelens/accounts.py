@@ -216,6 +216,12 @@ def is_following(conn, follower_id: int, followee_id: int) -> bool:
                         (follower_id, followee_id)).fetchone() is not None
 
 
+def are_friends(conn, a: int, b: int) -> bool:
+    """Both follow each other. Needed before one can put the other in a split group: being in a group shows your
+    e-Transfer details to its members, so the other person must have chosen to connect too."""
+    return a == b or (is_following(conn, a, b) and is_following(conn, b, a))
+
+
 def followers(conn, user_id: int):
     return conn.execute("""SELECT u.* FROM follows f JOIN users u ON u.id = f.follower_id
                            WHERE f.followee_id = ? ORDER BY u.display_name COLLATE NOCASE""", (user_id,)).fetchall()
@@ -246,25 +252,41 @@ def share_a_group(conn, a: int, b: int) -> bool:
 class LoginThrottle:
     """After `free` wrong passwords for a username, each further try must wait: 2 s, 4 s, 8 s ... up to 15 min.
     Kept in memory (a restart forgets it), which is enough to make guessing a password over the network slow."""
+    MAX_TRACKED = 10_000          # usernames remembered at once, so a flood of made-up names can't fill memory
     free: int = 5
     cap: float = 900.0
     clock: object = time.monotonic
     _fails: dict = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
+    @staticmethod
+    def _key(username: str) -> str:
+        # The same normalization the login lookup uses: "@alex", "@@alex" and " ALEX " are all one account,
+        # so they must share one counter (otherwise each spelling would get its own 5 free guesses).
+        return (username or "").strip().lstrip("@").lower()
+
     def wait(self, username: str) -> float:
         """Seconds until this username may try again (0 = now)."""
         with self._lock:
-            n, last = self._fails.get(username.lower(), (0, 0.0))
+            n, last = self._fails.get(self._key(username), (0, 0.0))
             if n < self.free:
                 return 0.0
             return max(0.0, last + min(self.cap, 2.0 ** (n - self.free + 1)) - self.clock())
 
     def failed(self, username: str) -> None:
+        key = self._key(username)
         with self._lock:
-            n, _ = self._fails.get(username.lower(), (0, 0.0))
-            self._fails[username.lower()] = (n + 1, self.clock())
+            n, _ = self._fails.pop(key, (0, 0.0))
+            if len(self._fails) >= self.MAX_TRACKED:
+                self._evict()
+            self._fails[key] = (n + 1, self.clock())
+
+    def _evict(self) -> None:
+        """Forget the oldest name that isn't being slowed down yet. Only if every name is, forget the oldest one:
+        flooding with new names can't cheaply reset the counter of an account under attack."""
+        victim = next((k for k, (n, _) in self._fails.items() if n < self.free), None)
+        self._fails.pop(victim if victim is not None else next(iter(self._fails)))
 
     def succeeded(self, username: str) -> None:
         with self._lock:
-            self._fails.pop(username.lower(), None)
+            self._fails.pop(self._key(username), None)

@@ -107,7 +107,7 @@ def test_receipts_are_private_but_prices_are_pooled(alex, sam):
 
 def test_receipt_shared_through_a_group_becomes_visible(alex, sam):
     gid = gid_of(alex.post("/groups", data={"name": "Trip", "currency": "USD"}))
-    alex.post("/u/sam/follow")
+    alex.post("/u/sam/follow"), sam.post("/u/alex/follow")           # friends: both follow
     alex.post(f"/groups/{gid}/members", data={"username": "sam"})
     page = alex.get(f"/groups/{gid}").text
     alex_pid = re.search(r'<option value="(\d+)">Alex</option>', page).group(1)
@@ -132,7 +132,7 @@ def test_you_can_only_add_your_own_receipts(alex, sam):
 # --- profiles and following --------------------------------------------------------------------------------
 
 def test_follow_and_profile_pages(alex, sam):
-    alex.post("/u/sam/follow")
+    alex.post("/u/sam/follow"), sam.post("/u/alex/follow")           # friends: both follow
     t = sam.get("/u/sam").text
     assert "<strong>1</strong> follower" in t and "Edit profile" in t
     assert "Following ✓" in alex.get("/u/sam").text
@@ -190,7 +190,7 @@ def test_etransfer_shown_with_copy_only_to_people_who_share_a_group(app, alex, s
     assert "sam@example.com" in sam.get("/u/sam").text                    # yourself
     assert "sam@example.com" not in alex.get("/u/sam").text               # a stranger
     gid = gid_of(alex.post("/groups", data={"name": "Trip", "currency": "USD"}))
-    alex.post("/u/sam/follow")
+    alex.post("/u/sam/follow"), sam.post("/u/alex/follow")           # friends: both follow
     alex.post(f"/groups/{gid}/members", data={"username": "sam"})
     t = alex.get("/u/sam").text
     assert "sam@example.com" in t and 'data-copy="sam@example.com"' in t
@@ -199,7 +199,7 @@ def test_etransfer_shown_with_copy_only_to_people_who_share_a_group(app, alex, s
 def test_settle_up_has_copy_buttons_for_the_payee(alex, sam, root):
     _set_etransfer(sam, "(416) 555-0199")
     gid = gid_of(alex.post("/groups", data={"name": "Trip", "currency": "USD"}))
-    alex.post("/u/sam/follow")
+    alex.post("/u/sam/follow"), sam.post("/u/alex/follow")           # friends: both follow
     alex.post(f"/groups/{gid}/members", data={"username": "sam"})
     page = alex.get(f"/groups/{gid}").text
     sam_pid = re.search(r'<option value="(\d+)">Sam</option>', page).group(1)
@@ -228,7 +228,7 @@ def test_link_typed_member_to_an_account_moves_their_payments(alex, sam, root):
     page = alex.get(f"/groups/{gid}").text
     sammy = re.search(r'<option value="(\d+)">Sammy</option>', page).group(1)
     alex.post(f"/groups/{gid}/receipts", data={"receipt_id": "1", "payer_id": sammy})
-    alex.post("/u/sam/follow")
+    alex.post("/u/sam/follow"), sam.post("/u/alex/follow")           # friends: both follow
     assert f'action="/groups/{gid}/members/{sammy}/link"' in alex.get(f"/groups/{gid}").text
     t = alex.post(f"/groups/{gid}/members/{sammy}/link", data={"username": "sam"}).text
     assert "Linked to @sam" in t and "Sammy" not in t and 'href="/u/sam"' in t

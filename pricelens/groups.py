@@ -90,6 +90,10 @@ def can_access(conn, group_id: int, user_id: int) -> bool:
 def add_member(conn, group_id: int, name: str) -> int:
     """Adds a person to the group (creating them if new). People are matched by name, ignoring case."""
     name = _clean_name(name, "name")
+    if name.startswith("@"):
+        # "@sam" is how account people are keyed (person_for_user): a typed name must never match one, or typing
+        # "@sam" would put the account in a group without the consent check on adding accounts.
+        raise SplitError("names can't start with @ (to add an account, choose them from the list)")
     _group(conn, group_id)
     with conn:
         key = name.lower()

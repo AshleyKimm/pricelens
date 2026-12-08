@@ -230,18 +230,23 @@ the app can sign up.
 
 - **Passwords:** scrypt from the standard library (salted, 16 MB of memory per guess), compared in constant time.
   Logging in as a non-existent user costs the same as a wrong password, so timing doesn't reveal usernames. After 5
-  wrong passwords for a username, each try waits 2 s, 4 s, 8 s... (capped at 15 minutes).
+  wrong passwords for a username, each try waits 2 s, 4 s, 8 s... (capped at 15 minutes). The counter uses the same
+  spelling rules as the login, so `@alex` and ` ALEX ` count against `alex` too, and it remembers at most 10,000
+  names, dropping ones that aren't being slowed down first, so a flood of fake names can't fill memory or reset it.
 - **Sessions:** a random token in an `HttpOnly; SameSite=Lax` cookie (`Secure` over HTTPS). The database stores only
   the token's SHA-256, so a copied database can't log anyone in. 30-day expiry; changing your password logs out every
-  other device. Every POST also passes the same-origin check.
+  other device. Every POST also passes the same-origin check (the `Origin` header, and `Sec-Fetch-Site`, which
+  also refuses other ports on localhost).
 - **Who sees what:** your receipts are yours, plus members of a group a receipt is in. Product prices are pooled
   (store, date, price, never who bought it), because pooled prices are the point of the app. Groups are visible
   to their members only; a group you can't see is a 404, not a 403, so it doesn't reveal that it exists.
 - **Profile pictures:** uploaded with `python-multipart` (the one new dependency), opened with Pillow, which refuses
   anything that isn't a real image or that decodes to more than 40 million pixels, centre-cropped to 256x256 and
   re-saved as JPEG. Re-saving drops all metadata, including a phone photo's GPS location. Stored and served by hash.
-- **Split bills with accounts:** add people you follow in one click, or type a name for someone without an account
-  and **link** them later. Their lines and the receipts they paid move to the account in one transaction.
+- **Split bills with accounts:** add a **friend** (you follow each other) in one click, or type a name for someone
+  without an account and **link** them later. Their lines and the receipts they paid move to the account in one
+  transaction. Friends only, because a group shows its members' e-Transfer details: a one-way follow would let a
+  stranger add you to a group and read yours. Typed names can't start with `@`, the key that account people use.
 - **e-Transfer:** save an Interac e-Transfer email or phone (validated, phone normalized to `416-555-0199`). Settle up
   shows it next to each payment, with **Copy email** and **Copy amount** buttons; profiles show it only to the person
   and to people who share a group with them.
@@ -372,6 +377,9 @@ prices measures it directly.
 - A line printed with no price (a free add-on) can't be told apart from an unreadable price, so the receipt is
   flagged for review. Fixing this needs a way for the model to say "no price printed", which is a schema change.
 - `serve --lan` is plain HTTP: fine on a home network you trust, not on public Wi-Fi. HTTPS would need a certificate.
+- Local mode only answers to `localhost` and IP addresses (`http://192.168.1.20:8000` works with `--lan`). That
+  blocks DNS rebinding, where a web page points its own domain at 127.0.0.1 to reach the app. To use a name like
+  `mypc.local`, list it in `PRICELENS_ALLOWED_HOSTS` (space-separated).
 - There's no password reset by email (no email server). On the computer that runs the app,
   `python -m pricelens user reset-password <username>` sets a new one and logs that account out everywhere.
 - Sign-up is open to anyone who can reach the app. That's the point on a home network, but it isn't an internet service.
