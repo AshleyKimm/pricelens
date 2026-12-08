@@ -7,6 +7,7 @@ Modes (PRICELENS_MODE):
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import os
 import re
 import sqlite3
@@ -55,6 +56,25 @@ def frame_ancestors(value: str | None) -> list[str]:
     return origins
 
 
+def host_allowed(host: str, extra: tuple[str, ...]) -> bool:
+    """Local mode answers only to localhost, IP addresses (127.0.0.1, 192.168.x.x with --lan) and names listed in
+    PRICELENS_ALLOWED_HOSTS. Against DNS rebinding: a web page on evil.example can make its own name point at
+    127.0.0.1, and the browser then treats this app as evil.example's - same origin, so the Origin check passes.
+    The Host header still says evil.example, and that is refused here."""
+    if host.startswith("["):                                   # IPv6: [::1]:8001
+        name = host[1:host.find("]")] if "]" in host else ""
+    else:                                                      # name:port or 1.2.3.4:port
+        name = host.rsplit(":", 1)[0]
+    name = name.lower().rstrip(".")
+    if name == "localhost" or name in extra:
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
 def connect_readonly(path: Path) -> sqlite3.Connection:
     """The demo DB can't be written through this connection, whatever the code above it does."""
     if not path.exists():
@@ -79,6 +99,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     if mode == "local":
         embed_origins = []  # the writable app is never framed by another site (no clickjacking of its forms)
     csp = CSP.format(frames=" ".join(embed_origins) or "'none'")
+    extra_hosts = tuple(h.lower() for h in os.environ.get("PRICELENS_ALLOWED_HOSTS", "").split())
     root = (root or Path.cwd()).resolve()
     db_path = Path(db_path or root / "data" / ("demo.db" if mode == "demo" else "pricelens.db"))
     images_dir = (root / "demo" / "images") if mode == "demo" else (root / "data" / "redacted")
@@ -173,7 +194,13 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
+        if writable and not host_allowed(request.headers.get("host", ""), extra_hosts):
+            return HTMLResponse("unknown host name (set PRICELENS_ALLOWED_HOSTS to allow it)", status_code=400)
         if request.method == "POST":
+            # Browsers mark where a request came from. "same-site" includes other ports on localhost (another
+            # dev server you run), which must not post here either. Checked even when Origin is missing.
+            if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+                return HTMLResponse("cross-origin request refused", status_code=403)
             origin = request.headers.get("origin")
             if origin and urlparse(origin).netloc != request.url.netloc:
                 return HTMLResponse("cross-origin request refused", status_code=403)

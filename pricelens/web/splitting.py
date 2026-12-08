@@ -168,7 +168,8 @@ def register(app, *, conn, page, writable: bool, me_id=lambda request: None) -> 
                 raise HTTPException(404, "no such group")
             choices = groups.receipt_choices(c, gid, uid) if writable else []
             linked = {a["id"] for a in v.accounts.values()}
-            followed = [u for u in accounts.following(c, uid) if u["id"] not in linked] if uid else []
+            followed = [u for u in accounts.following(c, uid)
+                        if u["id"] not in linked and accounts.is_following(c, u["id"], uid)] if uid else []
         finally:
             c.close()
         extra.setdefault("followed", followed)
@@ -213,6 +214,13 @@ def register(app, *, conn, page, writable: bool, me_id=lambda request: None) -> 
             c.close()
         return back(f"/groups/{gid}", msg="Group created. Add people, then receipts.")
 
+    def _consent(c, request: Request, u) -> None:
+        """Only friends (you follow each other) can be put in your groups: a group shows its members' e-Transfer
+        details to each other, so the other person must have chosen to connect too."""
+        uid = me_id(request)
+        if uid is not None and not accounts.are_friends(c, uid, u["id"]):
+            raise SplitError(f"@{u['username']} has to follow you back before you can add them")
+
     @app.post("/groups/{gid}/members")
     async def member_add(request: Request, gid: int):
         """Add an account (someone you follow, by @username) or, for people without one, a typed name."""
@@ -225,6 +233,7 @@ def register(app, *, conn, page, writable: bool, me_id=lambda request: None) -> 
                 u = accounts.by_username(c, username)
                 if u is None:
                     return back(f"/groups/{gid}", err=f"no account @{username}")
+                _consent(c, request, u)
                 groups.add_user_member(c, gid, u["id"])
                 added = u["display_name"]
             else:
@@ -246,6 +255,7 @@ def register(app, *, conn, page, writable: bool, me_id=lambda request: None) -> 
             u = accounts.by_username(c, _one(form, "username").strip())
             if u is None:
                 return back(f"/groups/{gid}", err="choose an account")
+            _consent(c, request, u)
             groups.link_member(c, gid, pid, u["id"])
         except SplitError as e:
             return back(f"/groups/{gid}", err=str(e))

@@ -75,7 +75,7 @@
 <div class="add-people">
   {% if followed %}
   <form class="inline" method="post" action="/groups/{{ v.id }}/members">
-    <label>Someone you follow <select id="m-user" name="username">{% for u in followed %}<option value="{{ u.username }}">{{ u.display_name }} (@{{ u.username }})</option>{% endfor %}</select></label>
+    <label>A friend <select id="m-user" name="username">{% for u in followed %}<option value="{{ u.username }}">{{ u.display_name }} (@{{ u.username }})</option>{% endfor %}</select></label>
     <button type="submit">Add</button>
   </form>
   {% endif %}
@@ -85,7 +85,7 @@
   </form>
 </div>
 <p class="muted small">Accounts show their picture and, in Settle up, their e-Transfer details with a Copy button.
-  {% if not followed %}<a href="/people">Follow people</a> to add them here.{% endif %}</p>
+  Accounts you can add are friends: you follow each other.</p>
 {% endif %}
 </section>
 
