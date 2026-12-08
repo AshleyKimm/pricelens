@@ -26,9 +26,22 @@ def receipt_ocr(im):
 
 def signed_in(client, username="tester", password="password123"):
     """Local mode needs a login (Layer 6). Signs up (the first account owns the fixture's receipts) or logs in."""
-    r = client.post("/register", data={"username": username, "display_name": username.title(),
-                                       "password": password, "password2": password}, follow_redirects=False)
+    form = {"username": username, "display_name": username.title(), "password": password, "password2": password}
+    r = client.post("/register", data=form, follow_redirects=False)
     if r.status_code != 303:   # already exists: log in instead
         r = client.post("/login", data={"username": username, "password": password}, follow_redirects=False)
+    if r.status_code != 303:   # a new account after the first needs an invite: made here by the first account
+        from pricelens import accounts, db
+        conn = db.connect(client.app.state.db_path)
+        try:
+            first = accounts.first_user_id(conn)
+            token = accounts.create_invite(conn, first)
+            r = client.post("/register", data=form | {"invite": token}, follow_redirects=False)
+            new = accounts.by_username(conn, username)
+            if new is not None:   # an invite makes the two friends; tests expect new users to start with no follows
+                accounts.unfollow(conn, new["id"], first)
+                accounts.unfollow(conn, first, new["id"])
+        finally:
+            conn.close()
     assert r.status_code == 303 and "pl_session" in r.headers.get("set-cookie", ""), r.text[:300]
     return client

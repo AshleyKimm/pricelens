@@ -3,14 +3,14 @@
 {% block content %}
 <h1>Item labels</h1>
 <p class="muted">Category, base product and variety assigned by the AI (or corrected by a person). Corrections are never
-overwritten by the AI and are saved as test cases.</p>
+overwritten by the AI and are saved as test cases.{% if writable and not can_fix %} Labels are shared by everyone, so only the account that set up this app can correct them.{% endif %}</p>
 {% if msg %}<p class="flash ok">{{ msg }}</p>{% endif %}
 {% if err %}<p class="flash err">{{ err }}</p>{% endif %}
 <p>{% if review %}<a href="/labels">Show all</a>{% else %}<a href="/labels?review=1">Show only labels needing review</a>{% endif %}</p>
 
 <div class="table-wrap">
 <table class="labels">
-  <thead><tr><th>Store</th><th>Printed</th><th>Product</th><th>Variety</th><th>Category</th><th>Confidence</th><th>Source</th>{% if writable %}<th>Correct it</th>{% endif %}</tr></thead>
+  <thead><tr><th>Store</th><th>Printed</th><th>Product</th><th>Variety</th><th>Category</th><th>Confidence</th><th>Source</th>{% if can_fix %}<th>Correct it</th>{% endif %}</tr></thead>
   <tbody>
   {% for l in rows %}
     <tr{% if l.needs_review %} class="review"{% endif %}>
@@ -21,7 +21,7 @@ overwritten by the AI and are saved as test cases.</p>
       <td>{{ l.category | cat }}</td>
       <td>{{ l.confidence or "" }}{% if l.reasons %}<br><span class="muted small">{{ l.reasons | join("; ") }}</span>{% endif %}</td>
       <td>{{ "👤 human" if l.source == "human" else "AI" }}</td>
-      {% if writable %}
+      {% if can_fix %}
       <td>
         <form class="fix" method="post" action="/labels/fix">
           <input type="hidden" name="store" value="{{ l.store }}">

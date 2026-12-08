@@ -221,8 +221,14 @@ Then tick who shares each line. Each person is a toggle; "Custom split" takes sh
 
 Local mode needs a login. The first account created takes over the receipts and groups that existed before, so
 upgrading loses nothing. `serve --lan` makes the app reachable from phones and laptops on your home network (plain
-HTTP, so it warns that passwords cross your Wi-Fi unencrypted; use it only on a network you trust). Anyone who can reach
-the app can sign up.
+HTTP, so it warns that passwords cross your Wi-Fi unencrypted; use it only on a network you trust).
+
+- **Invite-only sign-up:** after the first account, signing up needs an invite link, made in **Settings → Invite a
+  friend** (or `python -m pricelens user invite [username]` on the computer that runs the app). A link works once
+  and expires after 7 days; like session tokens, only its SHA-256 is stored, and it's shown once, on the page, never
+  in a redirect URL. Claiming the invite and creating the account happen in one transaction, so one link makes
+  exactly one account. The new account and the inviter follow each other, because both chose to connect. Before
+  this, a guest on your Wi-Fi could make an account.
 
 | Profile | People |
 |---|---|
@@ -382,7 +388,8 @@ prices measures it directly.
   `mypc.local`, list it in `PRICELENS_ALLOWED_HOSTS` (space-separated).
 - There's no password reset by email (no email server). On the computer that runs the app,
   `python -m pricelens user reset-password <username>` sets a new one and logs that account out everywhere.
-- Sign-up is open to anyone who can reach the app. That's the point on a home network, but it isn't an internet service.
+- Product labels are shared by everyone (pooled prices group by them), so only the account that set up the app can
+  correct them. Others see the Labels page read-only.
 - Recipe ingredients are matched to products by name. "Large eggs" finds "eggs"; "scallions" won't find "green onions".
 - Receipts added on the command line (`pricelens add`) belong to the first account.
 

@@ -319,8 +319,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="local mode: also listen on your home network (everyone must log in; plain HTTP)")
     sv.set_defaults(func=cmd_serve)
 
-    us = sub.add_parser("user", help="accounts: list them, or set a forgotten password (asks for the new one)")
-    us.add_argument("action", choices=["list", "reset-password"])
+    us = sub.add_parser("user", help="accounts: list them, set a forgotten password (asks for the new one), or "
+                                     "make an invite link from an account (default: the first one)")
+    us.add_argument("action", choices=["list", "reset-password", "invite"])
     us.add_argument("username", nargs="?")
     us.set_defaults(func=cmd_user)
 
@@ -424,6 +425,19 @@ def cmd_user(args) -> int:
         if args.action == "list":
             for u in conn.execute("SELECT id, username, display_name, created_at FROM users ORDER BY id"):
                 print(f"{u['id']:>4}  @{u['username']:<20} {u['display_name']:<30} {u['created_at']}")
+            return 0
+        if args.action == "invite":
+            if args.username:
+                found = accounts.by_username(conn, args.username)
+                uid = found["id"] if found else None
+            else:
+                uid = accounts.first_user_id(conn)
+            if uid is None:
+                print("no such account (or no accounts yet: open the app to set it up)", file=sys.stderr)
+                return 2
+            token = accounts.create_invite(conn, uid)
+            print(f"Invite (works once, for {accounts.INVITE_DAYS} days): open /register?invite={token} on the "
+                  "app, e.g. http://127.0.0.1:8000/register?invite=" + token)
             return 0
         user = accounts.by_username(conn, args.username or "")
         if user is None:

@@ -108,6 +108,7 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
     writable = mode == "local"
 
     app = FastAPI(title="PriceLens", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.db_path = db_path                     # for the CLI-free admin steps in tests (e.g. making an invite)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")  # autoescape on for .html
     templates.env.filters["money"] = lambda v, cur="USD": format_amount(v, cur)
@@ -279,12 +280,18 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
             raise HTTPException(404, "image not available")
         return FileResponse(path, media_type="image/jpeg")
 
+    def can_fix(c, request: Request) -> bool:
+        """Product labels are shared by everyone (pooled prices group by them), so only the owner account (the one
+        that set the app up) may correct them. Others see them read-only."""
+        uid = me_id(request)
+        return writable and uid is not None and uid == accounts.first_user_id(c)
+
     @app.get("/labels", response_class=HTMLResponse)
     def label_list(request: Request, review: bool = False, msg: str = "", err: str = ""):
         c = conn()
         try:
             return page(request, "labels.html", rows=views.labels(c, review), review=review,
-                        cases=views.correction_cases(root, c), msg=msg, err=err)
+                        cases=views.correction_cases(root, c), msg=msg, err=err, can_fix=can_fix(c, request))
         finally:
             c.close()
 
@@ -300,6 +307,8 @@ def create_app(mode: str = "local", db_path: Path | None = None, root: Path | No
             description, name = form["description"], form["name"]
             c = conn()
             try:
+                if not can_fix(c, request):
+                    raise HTTPException(403, "only the account that set up this app can correct product labels")
                 fix_label(c, form["store"], description, name, form["category"], root=root,
                           variety=form.get("variety", ""))
                 q = f"msg={quote(f'Saved {description} -> {name}. Recorded as a regression case.')}"

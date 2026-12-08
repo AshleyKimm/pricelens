@@ -442,3 +442,9 @@ label.pick input { margin-top: 3px; }
 .steps { padding-left: 22px; display: grid; gap: 10px; margin: 0; }
 .steps li { padding-left: 4px; }
 @media (max-width: 640px) { .recipe-head { grid-template-columns: minmax(0, 1fr); } }
+
+/* --- invites (settings) --------------------------------------------------------------------------------- */
+.invite-link { display: flex; gap: 8px; align-items: center; margin: 12px 0 4px; }
+.invite-link input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; }
+ul.plain { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+ul.plain li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

@@ -103,18 +103,108 @@ def clean_etransfer(value: str) -> str | None:
 def create_user(conn, username: str, password: str, display_name: str = "", *, password_hash: str | None = None,
                 bio: str = "", etransfer: str = "") -> int:
     """Create an account. The first account also takes over everything made before accounts existed."""
+    with conn:
+        return _insert_user(conn, username, password, display_name, password_hash=password_hash, bio=bio,
+                            etransfer=etransfer)
+
+
+def _insert_user(conn, username: str, password: str, display_name: str = "", *, password_hash: str | None = None,
+                 bio: str = "", etransfer: str = "") -> int:
+    """create_user without its own transaction, so sign-up with an invite can claim the invite in the same one."""
     username = clean_username(username)
     display = _clean_text(display_name, "name", MAX_DISPLAY) or username
     stored = password_hash if password_hash is not None else hash_password(password)
+    if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
+        raise AccountError(f"@{username} is taken")
+    uid = conn.execute(
+        "INSERT INTO users(username, display_name, password_hash, bio, etransfer) VALUES (?, ?, ?, ?, ?)",
+        (username, display, stored, _clean_text(bio, "bio", MAX_BIO), clean_etransfer(etransfer))).lastrowid
+    if uid == first_user_id(conn):
+        conn.execute("UPDATE receipts SET owner_id = ? WHERE owner_id IS NULL", (uid,))
+        conn.execute("UPDATE split_groups SET created_by = ? WHERE created_by IS NULL", (uid,))
+    return uid
+
+
+# --- invites -----------------------------------------------------------------------------------------------
+# After the first account, signing up needs an invite link from someone who already has an account. Before,
+# anyone who could reach the app (e.g. a guest on your Wi-Fi with `serve --lan`) could make an account.
+
+INVITE_DAYS = 7
+MAX_OPEN_INVITES = 20          # unused, unexpired invites per account
+
+
+def create_invite(conn, created_by: int, now: datetime | None = None) -> str:
+    """Returns the invite token (put it in a link). Only its hash is stored; it can't be shown again."""
+    now = now or _now()
+    if get_user(conn, created_by) is None:
+        raise AccountError("no such account")
+    if len(open_invites(conn, created_by, now)) >= MAX_OPEN_INVITES:
+        raise AccountError(f"you have {MAX_OPEN_INVITES} unused invites: cancel some first")
+    token = secrets.token_urlsafe(24)
     with conn:
-        if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
-            raise AccountError(f"@{username} is taken")
-        uid = conn.execute(
-            "INSERT INTO users(username, display_name, password_hash, bio, etransfer) VALUES (?, ?, ?, ?, ?)",
-            (username, display, stored, _clean_text(bio, "bio", MAX_BIO), clean_etransfer(etransfer))).lastrowid
-        if uid == first_user_id(conn):
-            conn.execute("UPDATE receipts SET owner_id = ? WHERE owner_id IS NULL", (uid,))
-            conn.execute("UPDATE split_groups SET created_by = ? WHERE created_by IS NULL", (uid,))
+        conn.execute("INSERT INTO invites(token_sha256, created_by, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                     (_token_hash(token), created_by, now.isoformat(), (now + timedelta(days=INVITE_DAYS)).isoformat()))
+    return token
+
+
+def invite_for(conn, token: str | None, now: datetime | None = None):
+    """The unused, unexpired invite with this token (plus who made it), else None."""
+    if not token or len(token) > 100:
+        return None
+    row = conn.execute("""SELECT i.*, u.username AS inviter, u.display_name AS inviter_name FROM invites i
+                          JOIN users u ON u.id = i.created_by WHERE i.token_sha256 = ?""",
+                       (_token_hash(token),)).fetchone()
+    if row is None or row["used_by"] is not None or row["used_at"] is not None:
+        return None
+    if datetime.fromisoformat(row["expires_at"]) <= (now or _now()):
+        return None
+    return row
+
+
+def open_invites(conn, user_id: int, now: datetime | None = None):
+    now = (now or _now()).isoformat()
+    return conn.execute("""SELECT id, created_at, expires_at FROM invites
+                           WHERE created_by = ? AND used_at IS NULL AND expires_at > ? ORDER BY id DESC""",
+                        (user_id, now)).fetchall()
+
+
+def used_invites(conn, user_id: int):
+    return conn.execute("""SELECT i.id, i.used_at, u.username, u.display_name FROM invites i
+                           JOIN users u ON u.id = i.used_by WHERE i.created_by = ? ORDER BY i.used_at DESC""",
+                        (user_id,)).fetchall()
+
+
+def cancel_invite(conn, invite_id: int, user_id: int) -> None:
+    with conn:
+        if conn.execute("DELETE FROM invites WHERE id = ? AND created_by = ? AND used_at IS NULL",
+                        (invite_id, user_id)).rowcount == 0:
+            raise AccountError("that invite can't be cancelled")
+
+
+def sign_up(conn, username: str, password: str, display_name: str = "", invite: str | None = None,
+            now: datetime | None = None) -> int:
+    """Web sign-up. The very first account needs no invite (it sets the app up); every later one does. The invite
+    is claimed and the account created in one transaction, so one link makes exactly one account, even if two
+    people use it at the same moment. The new account and the inviter follow each other: both chose to connect."""
+    now = now or _now()
+    _check_password(password)                     # a readable error before anything is written
+    with conn:
+        if first_user_id(conn) is None:
+            uid = _insert_user(conn, username, password, display_name)
+            if uid != first_user_id(conn):           # someone else set it up at the same moment: roll back
+                raise AccountError("this app was just set up by someone else: ask them for an invite link")
+            return uid
+        if not invite:
+            raise AccountError("you need an invite link from someone who already has an account")
+        claimed = conn.execute(
+            """UPDATE invites SET used_at = ? WHERE token_sha256 = ? AND used_at IS NULL AND expires_at > ?
+               RETURNING id, created_by""", (now.isoformat(), _token_hash(invite), now.isoformat())).fetchone()
+        if claimed is None:
+            raise AccountError("that invite link has expired or was already used: ask for a new one")
+        uid = _insert_user(conn, username, password, display_name)
+        conn.execute("UPDATE invites SET used_by = ? WHERE id = ?", (uid, claimed["id"]))
+        conn.executemany("INSERT OR IGNORE INTO follows(follower_id, followee_id) VALUES (?, ?)",
+                         [(uid, claimed["created_by"]), (claimed["created_by"], uid)])
     return uid
 
 

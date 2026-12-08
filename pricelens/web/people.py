@@ -110,9 +110,25 @@ def register(app, *, conn, page, writable: bool, avatars_dir: Path, throttle: ac
         return page(request, "login.html", mode="register" if first else "login", next=safe_next(next), f={},
                     first=first)
 
+    def register_page(request: Request, invite: str, next_url: str, f: dict, err: str = ""):
+        """The sign-up form: for the very first account, or with a valid invite. Otherwise an "ask for an invite"
+        page (no form)."""
+        c = conn()
+        try:
+            first = accounts.first_user_id(c) is None
+            inv = None if first else accounts.invite_for(c, invite)
+        finally:
+            c.close()
+        if not first and inv is None:
+            return page(request, "login.html", mode="need_invite", next=safe_next(next_url), f={}, first=False,
+                        err=err or ("That invite link has expired or was already used. Ask for a new one."
+                                    if invite else ""))
+        return page(request, "login.html", mode="register", next=safe_next(next_url), f=f, first=first,
+                    invite=invite if inv else "", inviter=inv, err=err)
+
     @app.get("/register", response_class=HTMLResponse)
-    def register_form(request: Request, next: str = "/"):
-        return page(request, "login.html", mode="register", next=safe_next(next), f={}, first=False)
+    def register_form(request: Request, next: str = "/", invite: str = ""):
+        return register_page(request, invite, next, {})
 
     @app.post("/login", response_class=HTMLResponse)
     async def login_submit(request: Request):
@@ -138,14 +154,14 @@ def register(app, *, conn, page, writable: bool, avatars_dir: Path, throttle: ac
     async def register_submit(request: Request):
         form = await read_form(request, 10)
         f = {k: _one(form, k) for k in ("username", "display_name")}
-        nxt = _one(form, "next", "/")
-        again = lambda err: page(request, "login.html", mode="register", next=nxt, f=f, first=False, err=err)
+        nxt, invite = _one(form, "next", "/"), _one(form, "invite")
+        again = lambda err: register_page(request, invite, nxt, f, err)
         if _one(form, "password") != _one(form, "password2"):
             return again("The two passwords don't match.")
         c = conn()
         try:
             try:
-                uid = accounts.create_user(c, f["username"], _one(form, "password"), f["display_name"])
+                uid = accounts.sign_up(c, f["username"], _one(form, "password"), f["display_name"], invite)
             except accounts.AccountError as e:
                 return again(str(e)[:1].upper() + str(e)[1:] + ".")
             return login_response(request, c, uid, "/settings?msg=Welcome!%20Add%20a%20picture%20and%20your%20"
@@ -185,9 +201,45 @@ def register(app, *, conn, page, writable: bool, avatars_dir: Path, throttle: ac
 
     # --- settings ------------------------------------------------------------------------------------------
 
+    def settings_page(request: Request, **extra):
+        me = me_of(request)
+        c = conn()
+        try:
+            invites = {"open": accounts.open_invites(c, me["id"]), "used": accounts.used_invites(c, me["id"])}
+        finally:
+            c.close()
+        extra.setdefault("msg", "")
+        extra.setdefault("err", "")
+        return page(request, "settings.html", invites=invites, invite_days=accounts.INVITE_DAYS,
+                    max_mb=avatars.MAX_BYTES // (1024 * 1024), **extra)
+
     @app.get("/settings", response_class=HTMLResponse)
     def settings(request: Request, msg: str = "", err: str = ""):
-        return page(request, "settings.html", msg=msg, err=err, max_mb=avatars.MAX_BYTES // (1024 * 1024))
+        return settings_page(request, msg=msg, err=err)
+
+    @app.post("/settings/invites", response_class=HTMLResponse)
+    async def invite_create(request: Request):
+        """Shown once, on this page (not put in a redirect URL, which would land in the browser history)."""
+        c = conn()
+        try:
+            token = accounts.create_invite(c, me_of(request)["id"])
+        except accounts.AccountError as e:
+            return back("/settings", err=str(e))
+        finally:
+            c.close()
+        link = f"{str(request.base_url).rstrip('/')}/register?invite={token}"
+        return settings_page(request, invite_link=link, msg="Invite link made. Send it to one person.")
+
+    @app.post("/settings/invites/{invite_id:int}/cancel")
+    async def invite_cancel(request: Request, invite_id: int):
+        c = conn()
+        try:
+            accounts.cancel_invite(c, invite_id, me_of(request)["id"])
+        except accounts.AccountError as e:
+            return back("/settings", err=str(e))
+        finally:
+            c.close()
+        return back("/settings", msg="Invite cancelled.")
 
     @app.post("/settings/profile")
     async def settings_profile(request: Request):

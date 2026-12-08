@@ -72,13 +72,16 @@ def test_register_sets_a_safe_session_cookie_and_logs_out(app):
 
 
 def test_register_errors_are_shown(app, alex):
+    from pricelens import accounts
+    conn = db.connect(app.state.db_path)
+    inv = accounts.create_invite(conn, accounts.first_user_id(conn))
+    conn.close()
     c = TestClient(app)
-    t = c.post("/register", data={"username": "alex", "password": "password123", "password2": "password123"}).text
-    assert "taken" in t
-    t = c.post("/register", data={"username": "sam", "password": "password123", "password2": "different1"}).text
-    assert "don&#39;t match" in t
-    t = c.post("/register", data={"username": "sam", "password": "short", "password2": "short"}).text
-    assert "at least 8 characters" in t
+    reg = lambda **d: c.post("/register", data=d | {"invite": inv}).text
+    t = reg(username="alex", password="password123", password2="password123")
+    assert "taken" in t and f'value="{inv}"' in t                       # the form keeps the invite for a retry
+    assert "don&#39;t match" in reg(username="sam", password="password123", password2="different1")
+    assert "at least 8 characters" in reg(username="sam", password="short", password2="short")
 
 
 def test_wrong_password_then_throttled(app, alex):
